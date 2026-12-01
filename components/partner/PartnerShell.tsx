@@ -39,7 +39,7 @@ export default function PartnerShell({ code, name, accent, logo, userName, userK
       <aside
         aria-label="代理商導覽選單"
         className={clsx(
-          "fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col bg-slate-900 text-slate-200 transition-[transform,visibility] lg:static lg:w-56 lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-60 shrink-0 flex-col bg-brand-900 text-slate-200 transition-[transform,visibility] lg:static lg:w-56 lg:translate-x-0",
           open ? "translate-x-0" : "invisible -translate-x-full lg:visible",
         )}
       >
@@ -73,9 +73,8 @@ export default function PartnerShell({ code, name, accent, logo, userName, userK
                 data-tour={`pnav-${p || "home"}`}
                 className={clsx(
                   "block whitespace-nowrap rounded-lg px-3 py-2 text-sm transition",
-                  active ? "font-medium text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                  active ? "bg-brand-600 font-medium text-white shadow-[inset_3px_0_0_#F7981C]" : "text-slate-300 hover:bg-brand-800 hover:text-white",
                 )}
-                style={active ? { backgroundColor: accent } : undefined}
               >
                 {label}
               </Link>

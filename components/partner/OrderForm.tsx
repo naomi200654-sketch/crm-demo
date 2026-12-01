@@ -20,8 +20,8 @@ const usd = (n: number) => `US$${n.toLocaleString("en-US", { minimumFractionDigi
  * 多行下單。價格欄位為唯讀，由伺服器試算；送出時只傳 productId / qty / customerId，
  * 伺服器會重新計算（即使 client 被竄改也不影響價格）。
  */
-export default function OrderForm({ products, customers, quote, submit, accent, base, parseFileAction }: {
-  products: Product[]; customers: Customer[]; accent: string; base: string;
+export default function OrderForm({ products, customers, quote, submit, base, parseFileAction }: {
+  products: Product[]; customers: Customer[]; accent?: string; base: string;
   quote: (input: unknown) => Promise<QuoteRes>; submit: (input: unknown) => Promise<SubmitRes>;
   parseFileAction?: (fd: FormData) => Promise<ParsedGridResult>;
 }) {
@@ -248,7 +248,7 @@ export default function OrderForm({ products, customers, quote, submit, accent, 
           <span className="text-slate-600">訂單合計</span>
           <span className="text-lg font-bold tabular-nums text-slate-900">{total === null ? "—" : formatCurrency(total)}</span>
         </div>
-        <button type="button" className="btn-primary min-h-[44px] w-full text-base md:min-h-0 md:w-auto md:text-sm" style={{ backgroundColor: accent }} disabled={pending} onClick={onSubmit}>{pending ? "送出中…" : "送出訂單"}</button>
+        <button type="button" className="btn-primary min-h-[44px] w-full text-base md:min-h-0 md:w-auto md:text-sm" disabled={pending} onClick={onSubmit}>{pending ? "送出中…" : "送出訂單"}</button>
       </div>
     </div>
   );

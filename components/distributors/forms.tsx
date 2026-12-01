@@ -53,7 +53,7 @@ export function DistributorFormModal({
       </div>
       <div className="grid grid-cols-3 gap-3">
         <Field label="入口代碼" hint="/partner/代碼/login；空白=同代理商代碼"><input name="portalSlug" className="input font-mono" defaultValue={defaults.portalSlug ?? ""} maxLength={40} /></Field>
-        <Field label="品牌色" hint="#RRGGBB，可空"><input name="brandColor" className="input font-mono" defaultValue={defaults.brandColor ?? ""} maxLength={7} placeholder="#2563eb" /></Field>
+        <Field label="品牌色" hint="#RRGGBB，僅作代理商入口識別色（裝飾），可空"><input name="brandColor" className="input font-mono" defaultValue={defaults.brandColor ?? ""} maxLength={7} placeholder="#004DA0" /></Field>
         <Field label="Logo 路徑" hint="本機 /logos/xxx.png，可空"><input name="logo" className="input font-mono" defaultValue={defaults.logo ?? ""} maxLength={200} /></Field>
       </div>
       <Field label="備註"><textarea name="note" className="input" rows={2} defaultValue={defaults.note ?? ""} maxLength={1000} /></Field>

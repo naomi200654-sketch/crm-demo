@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { listOwnCustomers, listPos } from "@/lib/partner/pos";
 import { listCatalog } from "@/lib/partner/opening";
 import { PosSingleForm, PosUploadForm } from "@/components/partner/forms";
-import { safeColor } from "@/lib/partner/brand";
 import { formatDate, formatNumber } from "@/lib/format";
 import { addPosAction, importPosRecordsAction, parsePartnerTabularAction } from "../actions";
 
@@ -12,7 +11,6 @@ export const dynamic = "force-dynamic";
 export default async function PosPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const p = await requirePartner(code);
-  const accent = safeColor(p.distributor.brandColor);
   const [customers, products, rows, dist] = await Promise.all([listOwnCustomers(p), listCatalog(), listPos(p, 100), prisma.distributor.findUniqueOrThrow({ where: { id: p.distributorId }, select: { code: true } })]);
   return (
     <div className="space-y-4">
@@ -25,7 +23,6 @@ export default async function PosPage({ params }: { params: Promise<{ code: stri
           customers={customers}
           products={products}
           templateHref={`/partner/${code}/pos/template`}
-          accent={accent}
           parseFileAction={parsePartnerTabularAction.bind(null, code)}
           importRecords={importPosRecordsAction.bind(null, code)}
         />
@@ -33,7 +30,7 @@ export default async function PosPage({ params }: { params: Promise<{ code: stri
       <section className="card space-y-3 p-4">
         <h2 className="card-title">單筆輸入</h2>
         {customers.length === 0 ? <p className="text-sm text-slate-500">尚無已核准的客戶。請先到「客戶報備」送出並等待核准。</p>
-          : <PosSingleForm action={addPosAction.bind(null, code)} customers={customers} products={products} accent={accent} />}
+          : <PosSingleForm action={addPosAction.bind(null, code)} customers={customers} products={products} />}
       </section>
       <section className="card overflow-x-auto">
         <div className="border-b border-slate-100 px-4 py-3"><h2 className="card-title">最近 POS 明細（最多 100 筆）</h2></div>

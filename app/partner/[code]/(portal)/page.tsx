@@ -45,7 +45,7 @@ export default async function PartnerHome({ params }: { params: Promise<{ code: 
           <div className="text-lg font-bold text-slate-800">新增訂單</div>
           <p className="mt-1 text-sm text-slate-600">選擇已核准的客戶與料號，系統會自動帶出單價，確認後送出給原廠業務。</p>
         </div>
-        <span className="btn-primary shrink-0" style={{ backgroundColor: accent, borderColor: accent }}>開始下單</span>
+        <span className="btn-primary shrink-0">開始下單</span>
       </Link>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

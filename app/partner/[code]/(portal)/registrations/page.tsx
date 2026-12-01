@@ -1,7 +1,6 @@
 import { requirePartner } from "@/lib/partner/tenant";
 import { listRegistrations } from "@/lib/partner/registrations";
 import { RegistrationBatchForm, RegistrationForm } from "@/components/partner/forms";
-import { safeColor } from "@/lib/partner/brand";
 import { formatDate, formatNumber } from "@/lib/format";
 import { parsePartnerTabularAction, submitRegistration, submitRegistrationsBatchAction } from "../actions";
 import { registrationExpired } from "@/lib/dts-rules";
@@ -19,9 +18,8 @@ export default async function Registrations({ params }: { params: Promise<{ code
       <section className="card space-y-3 p-4">
         <h2 className="card-title">新增報備</h2>
         <p className="text-xs text-slate-500">送出後狀態為「待審」，由原廠業務確認客戶歸屬與重複後核准。核准後的資料不可修改。</p>
-        <RegistrationForm action={submitRegistration.bind(null, code)} accent={safeColor(p.distributor.brandColor)} />
+        <RegistrationForm action={submitRegistration.bind(null, code)} />
         <RegistrationBatchForm
-          accent={safeColor(p.distributor.brandColor)}
           templateHref={`/partner/${code}/registrations/template`}
           parseFileAction={parsePartnerTabularAction.bind(null, code)}
           action={submitRegistrationsBatchAction.bind(null, code)}

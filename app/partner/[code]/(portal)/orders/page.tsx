@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requirePartner } from "@/lib/partner/tenant";
 import { listOrders } from "@/lib/partner/orders";
-import { safeColor } from "@/lib/partner/brand";
 import { ORDER_LABEL } from "@/lib/partner/order-labels";
 import { calcLineTotal, formatAsp, formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 
@@ -16,7 +15,7 @@ export default async function Orders({ params }: { params: Promise<{ code: strin
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-slate-800">下單</h1>
-        <Link href={`/partner/${code}/orders/new`} className="btn-primary" style={{ backgroundColor: safeColor(p.distributor.brandColor) }}>新增訂單</Link>
+        <Link href={`/partner/${code}/orders/new`} className="btn-primary">新增訂單</Link>
       </div>
       <section className="card overflow-x-auto">
         <div className="border-b border-slate-100 px-4 py-3"><h2 className="card-title">我的訂單（{rows.length}）</h2></div>

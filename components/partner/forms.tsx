@@ -8,7 +8,7 @@ import { OPENING_COLUMNS, POS_UPLOAD_COLUMNS, REGISTRATION_COLUMNS } from "@/lib
 export type PartnerResult = { ok: true; message?: string; dup?: boolean; errors?: { row: number; reason: string }[]; totalErrors?: number } | { ok: false; error: string; errors?: { row: number; reason: string }[]; totalErrors?: number };
 
 /** 代理商入口通用表單：呼叫 server action，顯示成功/錯誤（含整檔退回時的逐列錯誤） */
-export function PartnerForm({ action, children, submit = "送出", resetOnOk = true, accent }: {
+export function PartnerForm({ action, children, submit = "送出", resetOnOk = true }: {
   action: (fd: FormData) => Promise<PartnerResult>; children: React.ReactNode; submit?: string; resetOnOk?: boolean; accent?: string;
 }) {
   const [res, setRes] = useState<PartnerResult | null>(null);
@@ -44,7 +44,7 @@ export function PartnerForm({ action, children, submit = "送出", resetOnOk = t
           )}
         </div>
       )}
-      <button type="submit" disabled={pending} className="btn-primary" style={accent ? { backgroundColor: accent, borderColor: accent } : undefined}>{pending ? "處理中…" : submit}</button>
+      <button type="submit" disabled={pending} className="btn-primary">{pending ? "處理中…" : submit}</button>
     </form>
   );
 }

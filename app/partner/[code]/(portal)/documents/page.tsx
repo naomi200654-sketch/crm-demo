@@ -2,7 +2,6 @@ import { requirePartner } from "@/lib/partner/tenant";
 import { listPartnerDocuments } from "@/lib/documents/service";
 import { DOC_TYPES, DOC_TYPE_LABEL, type DocType } from "@/lib/documents/types";
 import { DocUploadForm } from "@/components/partner/forms";
-import { safeColor } from "@/lib/partner/brand";
 import { logAudit } from "@/lib/audit";
 import { formatDateTime } from "@/lib/format";
 import { uploadDocumentAction } from "../actions";
@@ -28,7 +27,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ code
       <section className="card space-y-3 p-4">
         <h2 className="card-title">上傳報告</h2>
         <p className="text-xs text-slate-500">同一類型與期間重複上傳會自動成為新版本，舊版本保留。</p>
-        <DocUploadForm action={uploadDocumentAction.bind(null, code)} types={DOC_TYPES.map((t) => [t, DOC_TYPE_LABEL[t]] as [string, string])} accent={safeColor(p.distributor.brandColor)} />
+        <DocUploadForm action={uploadDocumentAction.bind(null, code)} types={DOC_TYPES.map((t) => [t, DOC_TYPE_LABEL[t]] as [string, string])} />
       </section>
       {[...groups.entries()].map(([type, periods]) => (
         <section key={type} className="card overflow-x-auto">

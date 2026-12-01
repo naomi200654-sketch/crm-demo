@@ -1,7 +1,6 @@
 import { requirePartner } from "@/lib/partner/tenant";
 import { getOpening, listCatalog, listOpeningRequests } from "@/lib/partner/opening";
 import { OpeningChangeForm, OpeningForm } from "@/components/partner/forms";
-import { safeColor } from "@/lib/partner/brand";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { parsePartnerTabularAction, requestOpeningChangeAction, submitOpeningAction } from "../actions";
 
@@ -11,13 +10,12 @@ const ST: Record<string, string> = { PENDING: "待審", APPROVED: "已核准", R
 export default async function OpeningPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const p = await requirePartner(code);
-  const accent = safeColor(p.distributor.brandColor);
   const [op, catalog, reqs] = await Promise.all([getOpening(p), listCatalog(), listOpeningRequests(p)]);
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-800">期初庫存</h1>
       {!op.locked ? (
-        <section className="card space-y-3 p-4"><OpeningForm action={submitOpeningAction.bind(null, code)} products={catalog} accent={accent} templateHref={`/partner/${code}/opening/template`} parseFileAction={parsePartnerTabularAction.bind(null, code)} /></section>
+        <section className="card space-y-3 p-4"><OpeningForm action={submitOpeningAction.bind(null, code)} products={catalog} templateHref={`/partner/${code}/opening/template`} parseFileAction={parsePartnerTabularAction.bind(null, code)} /></section>
       ) : (
         <>
           <section className="card overflow-x-auto">
@@ -28,7 +26,7 @@ export default async function OpeningPage({ params }: { params: Promise<{ code: 
           <section className="card space-y-3 p-4">
             <h2 className="card-title">申請修改</h2>
             <p className="text-xs text-slate-500">期初庫存已鎖定。如需修改請提出申請，由原廠業務確認後才會變更。</p>
-            <OpeningChangeForm action={requestOpeningChangeAction.bind(null, code)} products={op.rows} accent={accent} />
+            <OpeningChangeForm action={requestOpeningChangeAction.bind(null, code)} products={op.rows} />
           </section>
         </>
       )}

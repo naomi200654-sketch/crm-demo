@@ -1,0 +1,27 @@
+# Render Blueprint：CRM 示範站（僅虛構資料，免費方案）
+services:
+  - type: web
+    name: sales-crm-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /login
+    autoDeploy: false
+    envVars:
+      - key: DEMO_MODE
+        value: "true"
+      - key: SHOW_DEMO_ACCOUNTS
+        value: "true"
+      - key: MFA_REQUIRED
+        value: "false"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "true"
+      - key: TZ
+        value: Asia/Taipei
+      - key: DEMO_RESET_HOURS
+        value: "24"
+      - key: AUTH_SECRET
+        generateValue: true

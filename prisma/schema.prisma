@@ -1,0 +1,741 @@
+// 業務 CRM 規格書 v0.4 資料模型（Table 2）
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 帳號：ADMIN 管理者 | MANAGER 主管 | REP 業務 | DISTRIBUTOR 代理商（綁定 distributorId，只能用 /partner）
+model User {
+  id               String       @id @default(cuid())
+  email            String       @unique
+  passwordHash     String
+  name             String
+  role             String       @default("REP")
+  region           String       @default("TW") // TW | CN（篩選/比較維度，不限制主管範圍）
+  nameZh           String? // 中文姓名（匯入時中英文名皆可比對負責業務）
+  erpCode          String? // ERP 業務代號（例：R-DEMO-01）
+  isActive         Boolean      @default(true)
+  isDivisionHead   Boolean      @default(false) // 處長（僅 MANAGER 有意義；ADMIN 一律視為處長）
+  distributorId    String?
+  distributor      Distributor? @relation("DistributorUsers", fields: [distributorId], references: [id])
+  // 代理商帳號以 username 登入（內部帳號以 email）；兩者共用 User 表但登入頁、cookie 完全分開
+  username         String?      @unique
+  // MFA（TOTP）：secret 以 AES-256-GCM 加密後儲存（見 lib/security/crypto.ts）
+  mfaEnabled       Boolean      @default(false)
+  mfaSecret        String?
+  mfaPendingSecret String?
+  mfaLastStep        Int? // 最後一次成功驗證的 TOTP time step（防重放）
+  mustChangePassword Boolean      @default(false) // 一次性初始密碼／管理者重設後為 true，首次登入強制改密碼
+  failedLogins       Int          @default(0)
+  lockedUntil      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  backupCodes      BackupCode[]
+  sessions         Session[]
+  registrations    CustomerRegistration[] @relation("RegSubmitter")
+  reviewedRegs     CustomerRegistration[] @relation("RegReviewer")
+  openingRequests  OpeningChangeRequest[] @relation("OpenReqBy")
+  reviewedOpenReqs OpeningChangeRequest[] @relation("OpenReqReviewer")
+  documents        DistributorDocument[]
+
+  ownedDistributors         Distributor[]      @relation("DistributorOwner")
+  ownedCustomers            Customer[]         @relation("CustomerOwner")
+  opportunities             Opportunity[]      @relation("OppOwner")
+  quoteOrders               QuoteOrder[]       @relation("QuoteOwner")
+  approvals                 QuoteOrder[]       @relation("QuoteApprover")
+  visits                    Visit[]            @relation("VisitOwner")
+  stageChanges              StageChange[]
+  auditLogs                 AuditLog[]
+  openings                  InventoryOpening[]
+  posSales                  PosSale[]
+  importBatches             ImportBatch[]
+  specialPricesRequested    SpecialPrice[]     @relation("SpoRequester")
+  specialPricesApproved     SpecialPrice[]     @relation("SpoApprover")
+  distributorOrders         DistributorOrder[] @relation("DoSubmitter")
+  distributorOrdersReviewed DistributorOrder[] @relation("DoReviewer")
+  ingestCreated             IngestItem[]       @relation("IngestCreator")
+  ingestReviewed            IngestItem[]       @relation("IngestReviewer")
+}
+
+model Distributor {
+  id              String    @id @default(cuid())
+  name            String
+  code            String    @unique // D-RT-CN / D-NH-CN …（示範站為虛構代碼）
+  region          String    @default("TW")
+  ownerConfirmed  Boolean   @default(false) // false = Owner／區域待處長確認（組織文件互相矛盾）
+  source          String    @default("MANUAL") // MANUAL | IMPORT | DEMO | REFERENCE
+  importBatchId   String?
+  erpCustomerCode String? // ERP 客戶代號（例：C-DEMO-01）
+  ownerId         String?
+  owner           User?     @relation("DistributorOwner", fields: [ownerId], references: [id])
+  note            String?
+  // 代理商入口（/partner/[portalSlug]）：品牌色、Logo（本機路徑 /logos/xxx.png，可空）
+  portalSlug      String?   @unique
+  brandColor      String?
+  logo            String?
+  // 延伸欄位（舊規格保留）
+  contractStart   DateTime?
+  contractEnd     DateTime?
+  paymentTerms    String?
+  creditLimit     Float     @default(0)
+  rebateRate      Float     @default(0)
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  users           User[]                 @relation("DistributorUsers")
+  customers       Customer[]
+  contacts        DistributorContact[]
+  openings        InventoryOpening[]
+  posSales        PosSale[]
+  shipments       Shipment[]
+  registrations   CustomerRegistration[]
+  openingRequests OpeningChangeRequest[]
+  documents       DistributorDocument[]
+  specialPrices   SpecialPrice[]
+  anomalies       AnomalySignal[]
+  orders          DistributorOrder[]
+}
+
+model DistributorContact {
+  id            String      @id @default(cuid())
+  distributorId String
+  distributor   Distributor @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+  name          String
+  title         String?
+  email         String?
+  phone         String?
+  isPrimary     Boolean     @default(false)
+  source        String      @default("MANUAL")
+  importBatchId String?
+  note          String?
+}
+
+model Customer {
+  id                String       @id @default(cuid())
+  name              String
+  nameZh            String?
+  region            String       @default("TW") // TW | CN | US | OTHER
+  taxId             String? // 統一編號
+  website           String?
+  address           String?
+  possibleDuplicate Boolean      @default(false) // 匯入偵測到疑似重複（不自動合併）
+  source            String       @default("MANUAL") // MANUAL | IMPORT | DEMO | REFERENCE | AI_INGEST | PARTNER
+  sourceRef         String?
+  importBatchId     String?
+  importMeta        String? // JSON：匯入來源中繼資料（表單 Id/開始/完成時間等；僅內部）
+  distributorId     String? // 空 = 直銷；一個客戶只屬一家代理商
+  distributor       Distributor? @relation(fields: [distributorId], references: [id])
+  contact           String? // 聯絡窗口（文字）
+  tier              String       @default("C") // A | B | C
+  ownerId           String
+  owner             User         @relation("CustomerOwner", fields: [ownerId], references: [id])
+  status            String       @default("REGISTERED") // REGISTERED 註冊 | DEVELOPING 開發中 | ACTIVE 合作中 | PAUSED 暫停
+  note              String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  contacts      Contact[]
+  opportunities Opportunity[]
+  quoteOrders   QuoteOrder[]
+  visits        Visit[]
+  posSales      PosSale[]
+  registrations CustomerRegistration[]
+  aliases       CustomerAlias[]
+  specialPrices SpecialPrice[]
+  orders        DistributorOrder[]
+}
+
+// 客戶別名（歐宇／歐語、伍聯／雙飛燕／A4TECH 為同一客戶）；重複比對與搜尋皆納入
+model CustomerAlias {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  alias      String
+  normalized String
+  source     String   @default("MANUAL")
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, normalized])
+  @@index([normalized])
+}
+
+// 通用別名／對照表（SM 對照表 v22 等）：kind = COMPANY | DISTRIBUTOR | CONTACT | PRODUCT | TERM
+model Alias {
+  id            String   @id @default(cuid())
+  kind          String
+  alias         String
+  normalized    String
+  canonical     String
+  note          String?
+  typeRaw       String? // 原表「類型」/「角色」文字
+  confirmSource String?
+  sheet         String?
+  pending       Boolean  @default(false) // 來自「待確認」分頁，不視為已核可
+  source        String   @default("REFERENCE")
+  importBatchId String?
+  createdAt     DateTime @default(now())
+
+  @@unique([kind, normalized, canonical])
+  @@index([normalized])
+}
+
+// 聯絡人（Phase 2）：email/phone 屬個資
+model Contact {
+  id            String   @id @default(cuid())
+  customerId    String
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name          String
+  title         String?
+  nameEn        String?
+  department    String?
+  email         String? // 個資：僅負責業務/主管/管理者可見；代理商永不可見；列表遮罩
+  phone         String?
+  mobile        String?
+  ext           String?
+  fax           String?
+  source        String   @default("MANUAL")
+  sourceRef     String?
+  importBatchId String?
+  createdAt     DateTime @default(now())
+}
+
+model Product {
+  id          String  @id @default(cuid())
+  model       String  @unique
+  family      String // 應用／產品線（Application）
+  productLine String? // 財務產品線：USB Audio Codec / DSP and Codec / USB Audio Controller / Wireless Audio / Accessory Chips / NRE / Others
+  package     String?
+  project     String?
+  description String?
+  status      String  @default("ACTIVE") // ACTIVE | PENDING_CONFIRM 待確認 | DISCONTINUED 停售
+  statusNote  String?
+  source      String  @default("MANUAL")
+  specLink    String?
+  catalogCategory String? // 官方型錄／Roadmap 分類（如 USB Audio Codec、I2S/SPDIF Codec）；財務產品線仍以價目表為準
+  interface       String? // 介面（USB2.0 FS/HS、I2S、BT…）
+  applications    String? // 應用場景
+  refSources      String? // JSON：各欄位資料來源檔（見 lib/import/product-refs.ts）
+  floorPrice  Float   @default(0) // 底價（內部欄位，代理商不可見）。真實產品暫設為 Disty Cost（暫定，待確認）
+  floorNote   String?
+  asp         Float   @default(0)
+  isActive    Boolean @default(true)
+
+  opportunities   Opportunity[]
+  quoteOrders     QuoteOrder[]
+  openings        InventoryOpening[]
+  posSales        PosSale[]
+  shipments       Shipment[]
+  openingRequests OpeningChangeRequest[]
+  priceEntries    PriceBookEntry[]
+  specialPrices   SpecialPrice[]
+  orderLines      DistributorOrderLine[]
+  anomalies       AnomalySignal[]
+}
+
+// Price Book 版本（Internal/External）。代理商不可直接看，只能經下單頁看到自己的價格
+model PriceBook {
+  id            String           @id @default(cuid())
+  name          String
+  kind          String           @default("INTERNAL") // INTERNAL | EXTERNAL
+  effectiveDate DateTime
+  currency      String           @default("USD")
+  sourceFile    String?
+  status        String           @default("HISTORICAL") // CURRENT | HISTORICAL | DRAFT
+  note          String?
+  source        String           @default("REFERENCE")
+  createdAt     DateTime         @default(now())
+  entries       PriceBookEntry[]
+
+  @@unique([name, effectiveDate])
+}
+
+model PriceBookEntry {
+  id           String    @id @default(cuid())
+  priceBookId  String
+  priceBook    PriceBook @relation(fields: [priceBookId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product   @relation(fields: [productId], references: [id])
+  distyCost    Float
+  priceLt1k    Float?
+  price1to10k  Float?
+  price11to30k Float?
+  priceGt50k   Float?
+  remark       String?
+
+  @@unique([priceBookId, productId])
+}
+
+// SPO 特價（依報價核對檔 Step3 形狀）：生效/到期、代理商、終端客戶、P/N、月數量、原/新 Cost 與 Resale
+model SpecialPrice {
+  id              String                 @id @default(cuid())
+  distributorId   String
+  distributor     Distributor            @relation(fields: [distributorId], references: [id])
+  customerId      String?
+  customer        Customer?              @relation(fields: [customerId], references: [id])
+  customerNameRaw String? // 原文終端客戶名
+  productId       String
+  product         Product                @relation(fields: [productId], references: [id])
+  validFrom       DateTime
+  validTo         DateTime?
+  monthlyQty      Int?
+  origCost        Float?
+  origResale      Float?
+  newCost         Float // 新 Cost：核准後即代理商進貨價
+  newResale       Float?
+  note            String?
+  status          String                 @default("DRAFT") // DRAFT 草稿 | PENDING 待處長核准 | APPROVED 已核准 | REJECTED 已駁回 | EXPIRED 已失效
+  requestedById   String?
+  requestedBy     User?                  @relation("SpoRequester", fields: [requestedById], references: [id])
+  approvedById    String?
+  approvedBy      User?                  @relation("SpoApprover", fields: [approvedById], references: [id])
+  approvedAt      DateTime?
+  projectName     String? // 專案名稱（可空）
+  minQty          Int? // 單次下單最小/最大數量（可空＝不限）
+  maxQty          Int?
+  approvedQty     Int? // 核准總量（可空＝不限）；剩餘 = approvedQty − usedQty
+  usedQty         Int                    @default(0)
+  rejectReason    String?
+  source          String                 @default("MANUAL")
+  importBatchId   String?
+  qtyTier         String? // 原檔數量條件原文（如「100K/Q」「20K<Qty/M<=50K」）
+  sourceRef       String? // 匯入冪等鍵（SPO 總表：spo-master:…）
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  orderLines      DistributorOrderLine[]
+
+  @@index([distributorId, productId])
+  @@index([sourceRef])
+}
+
+model PipelineStage {
+  id          String  @id @default(cuid())
+  name        String
+  probability Int // 0–100（%），僅處長/管理者可調整
+  sortOrder   Int
+  isWon       Boolean @default(false)
+  isLost      Boolean @default(false)
+  color       String  @default("#64748b")
+
+  opportunities Opportunity[]
+  aliases       StageAlias[]
+  changesFrom   StageChange[] @relation("ChangeFrom")
+  changesTo     StageChange[] @relation("ChangeTo")
+}
+
+// 階段別名（代理商 DTS 用語 NBO/Pending/DI/DW/MP → CRM 階段）
+model StageAlias {
+  id      String        @id @default(cuid())
+  alias   String        @unique // 正規化短碼：NBO | PENDING | DI | DW | MP
+  stageId String
+  stage   PipelineStage @relation(fields: [stageId], references: [id])
+  label   String // 顯示用雙標籤，例如「DW 設計中標」
+  note    String?
+}
+
+model Opportunity {
+  id             String        @id @default(cuid())
+  customerId     String
+  customer       Customer      @relation(fields: [customerId], references: [id])
+  productId      String
+  product        Product       @relation(fields: [productId], references: [id])
+  application    String?
+  stageId        String
+  stage          PipelineStage @relation(fields: [stageId], references: [id])
+  qty            Int           @default(0) // 預估總量
+  price          Float         @default(0) // 單價 USD
+  closeMonth     String // 預計量產月 YYYY-MM
+  ownerId        String
+  owner          User          @relation("OppOwner", fields: [ownerId], references: [id])
+  nextStep       String?
+  lostReason     String?
+  competitor     String?
+  // DTS 實務欄位
+  distributorId  String? // 商機所屬代理商（DTS 來源）
+  brand          String?
+  projectName    String?
+  dtsLevel       String? // 客戶等級 A/B/C
+  priority       String? // HIGH | MIDDLE | LOW
+  confidence     Float? // 0–1（High=0.8、Middle=0.5、Low=0.2；數字原值保留）
+  confidenceRaw  String?
+  devPhase       String? // JSON：{EVT,DVT,PVT,MP} 預估日
+  dtsStatusRaw   String? // 原文狀態（NBO / 2.Design-ln …）
+  lastUpdatedAt  DateTime      @default(now()) // 最後更新日（取代橫向累加的更新欄）
+  latestProgress String? // 最新進度
+  source         String        @default("MANUAL") // MANUAL | IMPORT | DEMO | AI_INGEST | PARTNER
+  sourceRef      String?
+  importBatchId  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  stageChanges StageChange[]
+  quoteOrders  QuoteOrder[]
+}
+
+model StageChange {
+  id            String         @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  fromStageId   String?
+  fromStage     PipelineStage? @relation("ChangeFrom", fields: [fromStageId], references: [id])
+  toStageId     String
+  toStage       PipelineStage  @relation("ChangeTo", fields: [toStageId], references: [id])
+  userId        String
+  user          User           @relation(fields: [userId], references: [id])
+  reason        String?
+  createdAt     DateTime       @default(now())
+}
+
+// 報價/訂單合併：type QUOTE | ORDER
+// 報價狀態 PENDING_APPROVAL 待處長核准 | REJECTED 特價駁回 | PENDING 待回覆 | CONFIRMED 已確認 | CANCELLED 取消
+// 訂單狀態 CONFIRMED 已確認 | SHIPPED 已出貨 | CANCELLED 取消
+model QuoteOrder {
+  id                    String                 @id @default(cuid())
+  number                String                 @unique
+  type                  String                 @default("QUOTE")
+  customerId            String
+  customer              Customer               @relation(fields: [customerId], references: [id])
+  opportunityId         String?
+  opportunity           Opportunity?           @relation(fields: [opportunityId], references: [id])
+  productId             String
+  product               Product                @relation(fields: [productId], references: [id])
+  qty                   Int
+  price                 Float
+  status                String
+  date                  DateTime
+  ownerId               String
+  owner                 User                   @relation("QuoteOwner", fields: [ownerId], references: [id])
+  quoteId               String?                @unique // 訂單來源報價
+  quote                 QuoteOrder?            @relation("QuoteToOrder", fields: [quoteId], references: [id])
+  order                 QuoteOrder?            @relation("QuoteToOrder")
+  note                  String?
+  floorAtQuote          Float? // 報價當時底價（供核准記錄）
+  approvedById          String?
+  approvedBy            User?                  @relation("QuoteApprover", fields: [approvedById], references: [id])
+  approvedAt            DateTime?
+  approvalNote          String?
+  erpDocType            String? // 單別（例：2101報價單）
+  erpDocNo              String? // ERP 單號
+  erpCustomerCode       String? // 客戶代號（例：C-DEMO-01）
+  distributorOrderLines DistributorOrderLine[]
+  source                String                 @default("MANUAL") // MANUAL | IMPORT | DEMO | AI_INGEST | PARTNER
+  sourceRef             String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+}
+
+// 拜訪待辦
+model Visit {
+  id         String    @id @default(cuid())
+  date       DateTime
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id])
+  ownerId    String
+  owner      User      @relation("VisitOwner", fields: [ownerId], references: [id])
+  kind       String // VISIT 拜訪 | PHONE 電話 | VIDEO 視訊 | EMAIL Email | EXPO 展會
+  summary    String
+  decision   String?
+  followUp   String?
+  due        DateTime?
+  done       Boolean   @default(false)
+  doneAt     DateTime?
+  source     String    @default("MANUAL") // MANUAL | IMPORT | DEMO | AI_INGEST | PARTNER
+  sourceRef  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+// 代理商期初庫存（代理商僅首次填寫）
+model InventoryOpening {
+  id            String      @id @default(cuid())
+  distributorId String
+  distributor   Distributor @relation(fields: [distributorId], references: [id])
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id])
+  qty           Int
+  filledAt      DateTime    @default(now())
+  filledById    String
+  filledBy      User        @relation(fields: [filledById], references: [id])
+
+  @@unique([distributorId, productId])
+}
+
+model PosSale {
+  id            String      @id @default(cuid())
+  distributorId String
+  distributor   Distributor @relation(fields: [distributorId], references: [id])
+  customerId    String? // 未報備客戶時可空
+  customer      Customer?   @relation(fields: [customerId], references: [id])
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id])
+  qty           Int
+  saleDate      DateTime
+  submittedById String
+  submittedBy   User        @relation(fields: [submittedById], references: [id])
+  source        String      @default("MANUAL") // MANUAL 單筆 | UPLOAD 檔案回填 | INTERNAL 內部代填
+  batchId       String?
+  // POS 檔原始欄位（Lianxin TW 版面）：代理商填報的下游客戶名、應用、單價與 Disty Cost（USD）
+  customerRaw   String?
+  application   String?
+  unitPrice     Float?
+  distyCost     Float?
+  createdAt     DateTime    @default(now())
+
+  @@index([distributorId, saleDate])
+}
+
+// ERP 出貨（Phase 3 自動拋轉；原型以種子/匯入）
+model Shipment {
+  id            String      @id @default(cuid())
+  distributorId String
+  distributor   Distributor @relation(fields: [distributorId], references: [id])
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id])
+  qty           Int
+  shipDate      DateTime
+
+  @@index([distributorId, shipDate])
+}
+
+model AnnualTarget {
+  id            String   @id @default(cuid())
+  year          Int      @unique
+  amount        Float // USD
+  isPlaceholder Boolean  @default(true)
+  updatedById   String?
+  updatedAt     DateTime @updatedAt
+}
+
+// 稽核紀錄：只能新增（程式無 update/delete 路徑；SQLite trigger 阻擋，見 prisma/triggers.ts）
+model AuditLog {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  action        String // VIEW | CREATE | UPDATE | DELETE | EXPORT | LOGIN | LOGOUT | LOGIN_FAILED | ACCOUNT_LOCKED | MFA_* | UPLOAD | DOWNLOAD | ACCESS_DENIED ...
+  tableName     String
+  recordId      String
+  time          DateTime @default(now())
+  detail        String? // JSON
+  distributorId String? // 代理商帳號的操作會帶上租戶，方便內部查核
+
+  @@index([time])
+  @@index([userId])
+}
+
+// 伺服器端 session：記錄最後活動時間，閒置逾時即失效；停用帳號/重設密碼/重設 MFA 時刪除
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  realm        String // INTERNAL | PARTNER（兩者 cookie 與驗證完全分開）
+  createdAt    DateTime @default(now())
+  lastActiveAt DateTime @default(now())
+  expiresAt    DateTime // 絕對期限
+
+  @@index([userId])
+}
+
+// MFA 一次性備用碼（只存雜湊）
+model BackupCode {
+  id       String    @id @default(cuid())
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash String
+  usedAt   DateTime?
+
+  @@index([userId])
+}
+
+// 代理商客戶報備（取代舊 DealRegistration）：核准後才建立正式客戶
+// status: PENDING 待審 | APPROVED 已核准 | REJECTED 已駁回
+model CustomerRegistration {
+  id              String      @id @default(cuid())
+  distributorId   String
+  distributor     Distributor @relation(fields: [distributorId], references: [id])
+  nameEn          String
+  nameZh          String?
+  contactName     String
+  contactInfo     String? // 窗口 Email/電話
+  application     String
+  estQty          Int
+  status          String      @default("PENDING")
+  dupFlag         Boolean     @default(false) // 疑似重複（僅內部可見細節）
+  dupInfo         String? // JSON：比對結果（僅內部可見；絕不回傳代理商）
+  submittedById   String
+  submittedBy     User        @relation("RegSubmitter", fields: [submittedById], references: [id])
+  reviewedById    String?
+  reviewedBy      User?       @relation("RegReviewer", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  rejectReason    String? // 駁回理由（會顯示給代理商）
+  customerId      String?
+  customer        Customer?   @relation(fields: [customerId], references: [id])
+  lastConfirmedAt DateTime? // 最近一次確認/更新（核准時 = 核准日）；超過 3 個月視為逾期，須重新確認
+  createdAt       DateTime    @default(now())
+
+  @@index([distributorId, status])
+}
+
+// 期初庫存修改申請（代理商送出後鎖定，之後修改需業務核准）
+model OpeningChangeRequest {
+  id            String      @id @default(cuid())
+  distributorId String
+  distributor   Distributor @relation(fields: [distributorId], references: [id])
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id])
+  newQty        Int
+  reason        String
+  status        String      @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedById String
+  requestedBy   User        @relation("OpenReqBy", fields: [requestedById], references: [id])
+  reviewedById  String?
+  reviewedBy    User?       @relation("OpenReqReviewer", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([distributorId, status])
+}
+
+// 代理商文件/報告專區。實體檔存在專案外部或 ./storage（隨機檔名，不可經靜態路徑存取）
+// type: POS DTS QBR FCST ROLLING_FCST INVENTORY_DOI MARKET SPO MEETING OTHER
+// visibility: PARTNER_VISIBLE | INTERNAL_ONLY（代理商入口任何查詢都必須過濾 PARTNER_VISIBLE）
+model DistributorDocument {
+  id            String       @id @default(cuid())
+  distributorId String? // INTERNAL_ONLY 的內部文件可空
+  distributor   Distributor? @relation(fields: [distributorId], references: [id])
+  type          String
+  period        String? // YYYY-MM | YYYY-Qn | YYYY-Www
+  periodPending Boolean      @default(false) // 期間為推測，待確認
+  version       Int          @default(1)
+  originalName  String
+  storedPath    String
+  size          Int
+  sha256        String
+  mime          String
+  uploadedById  String
+  uploadedBy    User         @relation(fields: [uploadedById], references: [id])
+  uploadedVia   String // PARTNER | INTERNAL | BULK_IMPORT
+  visibility    String       @default("PARTNER_VISIBLE")
+  note          String?
+  metadata      String? // JSON（email 中繼資料等，僅內部可見）
+  createdAt     DateTime     @default(now())
+
+  @@index([distributorId, type, period])
+  @@index([sha256])
+}
+
+// ---------------- 匯入 / 設定 / Phase 2 AI 掛點 ----------------
+
+// 一次匯入（或 dry-run 紀錄）。report 為 JSON 摘要
+model ImportBatch {
+  id          String   @id @default(cuid())
+  kind        String // distributors | customers | contacts | pricebook | spo | alias | seed-ref …
+  fileName    String?
+  dryRun      Boolean  @default(false)
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  report      String? // JSON
+  createdAt   DateTime @default(now())
+}
+
+// 系統設定（鍵值）：fx.twd_usd = 28.51 等
+model Setting {
+  key         String   @id
+  value       String
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+// [Phase 2 掛點] 會議紀錄/Email → CRM 紀錄的待審項目（目前沒有任何程式寫入；見 lib/ai/README.md）
+model IngestItem {
+  id              String    @id @default(cuid())
+  kind            String // MEETING_NOTE | EMAIL | OTHER
+  rawText         String
+  metadata        String? // JSON
+  status          String    @default("PENDING") // PENDING | PARSED | APPLIED | REJECTED
+  proposedChanges String? // JSON
+  createdById     String
+  createdBy       User      @relation("IngestCreator", fields: [createdById], references: [id])
+  reviewedById    String?
+  reviewedBy      User?     @relation("IngestReviewer", fields: [reviewedById], references: [id])
+  createdAt       DateTime  @default(now())
+  appliedAt       DateTime?
+}
+
+// [Phase 2 掛點] 報表快照（週報底稿「存成快照」已使用；AI 週報/晨報/BP 缺口/異常雷達日後寫入）
+model ReportSnapshot {
+  id          String   @id @default(cuid())
+  kind        String // WEEKLY | BRIEFING | BP_GAP | ANOMALY
+  periodStart DateTime
+  periodEnd   DateTime
+  scope       String? // JSON：{region, owner}
+  contentMd   String
+  dataJson    String?
+  generatedBy String   @default("USER") // USER | AI
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([kind, periodStart])
+}
+
+// [Phase 2 掛點] 代理商異常訊號（異常雷達）
+model AnomalySignal {
+  id            String       @id @default(cuid())
+  distributorId String?
+  distributor   Distributor? @relation(fields: [distributorId], references: [id])
+  productId     String?
+  product       Product?     @relation(fields: [productId], references: [id])
+  kind          String
+  severity      String       @default("INFO")
+  detail        String? // JSON
+  detectedAt    DateTime     @default(now())
+  status        String       @default("OPEN") // OPEN | ACK | CLOSED
+}
+
+// 代理商下單（入口 /partner/[code]/orders）。單價一律由伺服器依 resolvePrice 計算並快照
+model DistributorOrder {
+  id            String                 @id @default(cuid())
+  number        String                 @unique
+  distributorId String
+  distributor   Distributor            @relation(fields: [distributorId], references: [id])
+  customerId    String?
+  customer      Customer?              @relation(fields: [customerId], references: [id])
+  submittedById String
+  submittedBy   User                   @relation("DoSubmitter", fields: [submittedById], references: [id])
+  status        String                 @default("PENDING") // PENDING 待審 | CONFIRMED 已確認 | SHIPPED 已出貨 | CANCELLED 取消 | REJECTED 駁回
+  orderDate     DateTime               @default(now())
+  total         Float
+  currency      String                 @default("USD")
+  rejectReason  String?
+  reviewedById  String?
+  reviewedBy    User?                  @relation("DoReviewer", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  internalNote  String? // 內部備註（代理商不可見）
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  lines         DistributorOrderLine[]
+
+  @@index([distributorId, createdAt])
+}
+
+model DistributorOrderLine {
+  id               String           @id @default(cuid())
+  orderId          String
+  order            DistributorOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product          @relation(fields: [productId], references: [id])
+  qty              Int
+  unitPrice        Float
+  lineTotal        Float
+  priceSource      String // SPO | PB
+  priceBookVersion String?
+  tierLabel        String?
+  spoId            String?
+  spo              SpecialPrice?    @relation(fields: [spoId], references: [id])
+  quoteOrderId     String? // 內部報價/訂單關聯（保留；審核確認時可連結）
+  quoteOrder       QuoteOrder?      @relation(fields: [quoteOrderId], references: [id])
+}

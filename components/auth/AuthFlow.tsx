@@ -13,11 +13,10 @@ type Props = {
 };
 
 /** 登入多步驟表單：密碼 → MFA 驗證 / 首次綁定（QR 本機產生）→ 備用碼 */
-export default function AuthFlow({ action, identifierLabel, identifierType = "text", from = "", accent, demo }: Props) {
+export default function AuthFlow({ action, identifierLabel, identifierType = "text", from = "", demo }: Props) {
   const [state, formAction, pending] = useActionState(action, { step: "password" } as FlowState);
   const [pw, setPw] = useState("");
   const [id, setId] = useState("");
-  const btn = accent ? { style: { backgroundColor: accent, borderColor: accent } } : {};
 
   if (state.step === "codes") {
     return (
@@ -27,7 +26,7 @@ export default function AuthFlow({ action, identifierLabel, identifierType = "te
         <ul className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 font-mono text-sm">
           {state.codes?.map((c) => <li key={c}>{c}</li>)}
         </ul>
-        <button type="button" className="btn-primary w-full py-2" {...btn} onClick={() => window.location.assign(state.next ?? "/")}>我已保存，進入系統</button>
+        <button type="button" className="btn-primary w-full py-2" onClick={() => window.location.assign(state.next ?? "/")}>我已保存，進入系統</button>
       </div>
     );
   }
@@ -67,7 +66,7 @@ export default function AuthFlow({ action, identifierLabel, identifierType = "te
         </div>
       )}
       {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
-      <button type="submit" disabled={pending} className="btn-primary w-full py-2" {...btn}>
+      <button type="submit" disabled={pending} className="btn-primary w-full py-2">
         {pending ? "處理中…" : state.step === "password" ? "登入" : state.step === "mfa" ? "驗證" : "啟用並登入"}
       </button>
       {state.step === "password" && demo && demo.length > 0 && (

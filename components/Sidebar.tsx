@@ -35,7 +35,7 @@ function Item({ item, onNavigate, muted }: { item: NavItem; onNavigate: () => vo
       data-tour={`nav-${item.href}`}
       className={clsx(
         "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition",
-        active ? "bg-brand-600 font-medium text-white" : muted ? "text-slate-400 hover:bg-slate-800 hover:text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white",
+        active ? "bg-brand-600 font-medium text-white shadow-[inset_3px_0_0_#F7981C]" : muted ? "text-slate-400 hover:bg-brand-800 hover:text-white" : "text-slate-300 hover:bg-brand-800 hover:text-white",
       )}
     >
       <Icon size={17} />
@@ -65,13 +65,16 @@ export default function Sidebar({ isAdmin, isHead, seesAll, open, onClose }: {
       <aside
         aria-label="主導覽選單"
         className={clsx(
-          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-slate-900 transition-[transform,visibility] lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-brand-900 transition-[transform,visibility] lg:static lg:translate-x-0",
           open ? "translate-x-0" : "invisible -translate-x-full lg:visible",
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-slate-800 px-4">
+        <div className="flex h-14 items-center justify-between border-b border-brand-800 px-4">
           <div>
-            <div className="text-sm font-bold text-white">{APP_NAME}</div>
+            <div className="flex items-center gap-2 text-sm font-bold text-white">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-cm-sun" aria-hidden="true" />
+              <span>{APP_NAME}</span>
+            </div>
             <div className="text-[10px] text-slate-400">{APP_TAGLINE}</div>
           </div>
           <button type="button" className="p-1 text-slate-400 hover:text-white lg:hidden" onClick={onClose} aria-label="關閉選單"><X size={18} /></button>
@@ -79,18 +82,18 @@ export default function Sidebar({ isAdmin, isHead, seesAll, open, onClose }: {
         <nav className="flex-1 space-y-0.5 overflow-y-auto p-3">
           {groups.map((g, gi) => (
             <div key={g.id} className={clsx(gi > 0 && "mt-3")}>
-              <div className={clsx("px-3 pb-1 text-[11px] font-semibold tracking-wider", g.muted ? "text-slate-600" : "text-slate-500")}>{g.label}</div>
+              <div className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400">{g.label}</div>
               {g.items.map((i) => <Item key={i.href} item={i} onNavigate={onClose} muted={g.muted} />)}
             </div>
           ))}
-          <div className="mt-3 border-t border-slate-800 pt-2 lg:hidden">
-            <Link href="/account/security" onClick={onClose} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white">
+          <div className="mt-3 border-t border-brand-800 pt-2 lg:hidden">
+            <Link href="/account/security" onClick={onClose} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-brand-800 hover:text-white">
               <ShieldCheck size={17} />
               帳號安全設定
             </Link>
           </div>
         </nav>
-        <div className="border-t border-slate-800 p-3 text-[11px] leading-snug text-amber-300/80">
+        <div className="border-t border-brand-800 p-3 text-[11px] leading-snug text-amber-300/80">
           名稱標「（範例）」者為虛構示範資料；其餘為匯入的真實資料（機密）
         </div>
       </aside>

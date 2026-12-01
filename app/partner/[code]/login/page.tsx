@@ -21,18 +21,18 @@ export default async function PartnerLogin({ params, searchParams }: { params: P
   const demoUser = showDemoAccounts() ? await prisma.user.findFirst({ where: { role: "DISTRIBUTOR", username: { startsWith: "demo." }, distributor: { portalSlug: code } }, select: { username: true } }) : null;
   const isDemo = demoMode();
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-4">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-brand-50 p-4">
       <div className="mb-6 text-center">
+        <div className="mx-auto mb-3 h-1 w-16 rounded" style={{ backgroundColor: accent }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {brand.logo && <img src={brand.logo} alt="" className="mx-auto mb-3 h-14 object-contain" />}
-        <div className="mx-auto mb-3 h-1 w-16 rounded" style={{ backgroundColor: accent }} />
         <h1 className="text-xl font-bold text-slate-800">{brand.name}</h1>
         <p className="mt-1 text-sm text-slate-500">業務 CRM 示範站．代理商入口</p>
       </div>
       {reason === "idle" && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">閒置超過 {IDLE_TIMEOUT_MS / 60000} 分鐘，已自動登出。</p>}
       <div className="w-full max-w-md">
         <AuthFlow
-          action={partnerLoginAction.bind(null, code)} identifierLabel="帳號" accent={accent}
+          action={partnerLoginAction.bind(null, code)} identifierLabel="帳號"
           demo={demoUser?.username ? [{ id: demoUser.username, label: "示範代理商帳號", role: isDemo ? "示範・免 MFA" : "需 MFA", password: "Partner#Demo2026" }] : undefined}
         />
         <p className="mt-3 text-center text-xs text-slate-400">

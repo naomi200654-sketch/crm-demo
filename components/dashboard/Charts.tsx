@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Toolti
 import { formatCompactUsd, formatCurrency } from "@/lib/format";
 
 const tip = (v: unknown) => formatCurrency(Number(v));
-const hgrid = <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />;
+const hgrid = <CartesianGrid strokeDasharray="3 3" stroke="#DFE3E9" horizontal={false} />;
 
 export function FunnelChart({ data }: { data: { name: string; count: number; value: number; color: string }[] }) {
   return (
@@ -29,13 +29,13 @@ export function RegionChart({ data }: { data: { name: string; forecast: number; 
     <div className="h-64 w-full min-w-0 sm:h-72">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="#DFE3E9" vertical={false} />
           <XAxis dataKey="name" tick={{ fontSize: 12 }} />
           <YAxis tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} width={58} />
           <Tooltip formatter={tip} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="forecast" name="加權預估營收" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={48} />
-          <Bar dataKey="pipeline" name="進行中管線（數量×單價）" fill="#0d9488" radius={[4, 4, 0, 0]} maxBarSize={48} />
+          <Legend wrapperStyle={{ fontSize: 12 }} formatter={(value) => <span className="text-slate-700">{value}</span>} />
+          <Bar dataKey="forecast" name="加權預估營收" fill="#004DA0" radius={[4, 4, 0, 0]} maxBarSize={48} />
+          <Bar dataKey="pipeline" name="進行中管線（數量×單價）" fill="#C25E00" radius={[4, 4, 0, 0]} maxBarSize={48} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -51,7 +51,7 @@ export function RankChart({ data }: { data: { name: string; forecast: number }[]
           <XAxis type="number" tickFormatter={formatCompactUsd} tick={{ fontSize: 11 }} />
           <YAxis type="category" dataKey="name" width={84} tick={{ fontSize: 11 }} />
           <Tooltip formatter={tip} />
-          <Bar dataKey="forecast" name="加權預估營收" fill="#2563eb" radius={[0, 4, 4, 0]} maxBarSize={20} />
+          <Bar dataKey="forecast" name="加權預估營收" fill="#004DA0" radius={[0, 4, 4, 0]} maxBarSize={20} />
         </BarChart>
       </ResponsiveContainer>
     </div>

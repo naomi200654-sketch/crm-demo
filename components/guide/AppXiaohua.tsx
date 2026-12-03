@@ -27,7 +27,7 @@ export function PartnerXiaohua({ code, userKey, autoStart }: { code: string; use
       storageKey={`${TOUR_STORAGE_PREFIX}partner:${code}:${userKey}`}
       steps={steps}
       tipFor={tipFor}
-      guideHref="/guide?role=partner"
+      guideHref="/guide?role=partner&view=partner"
       autoStart={autoStart}
     />
   );

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, X } from "lucide-react";
 import { ActionButton, Field, FormModal } from "@/components/ui";
-import { createPartnerUser, issuePartnerOneTimePassword, resetPartnerMfa, resetPartnerPassword, setPartnerUserActive } from "@/app/actions/partner-users";
+import { createPartnerUser, issuePartnerOneTimePassword, resetPartnerMfa, resetPartnerPassword, setPartnerUserActive, setPartnerUserRole } from "@/app/actions/partner-users";
 
 export function CreatePartnerUserModal({ distributorId }: { distributorId: string }) {
   return (
@@ -14,6 +14,9 @@ export function CreatePartnerUserModal({ distributorId }: { distributorId: strin
         <Field label="姓名 *"><input name="name" className="input" required maxLength={60} /></Field>
       </div>
       <Field label="Email *"><input name="email" type="email" className="input" required maxLength={120} /></Field>
+      <Field label="角色 *" hint="下單人員送出的訂單需經代理商主管核准；主管送出的訂單直接送原廠。每家最多 5 個帳號">
+        <select name="partnerRole" className="input" defaultValue="KEYER"><option value="KEYER">下單人員</option><option value="APPROVER">代理商主管（可核准訂單）</option></select>
+      </Field>
       <Field label="初始密碼 *" hint="至少 12 碼；大寫/小寫/數字/符號至少三類；不可含帳號名稱。首次登入須強制變更密碼並綁定 MFA。">
         <input name="password" type="password" className="input" required maxLength={72} autoComplete="new-password" />
       </Field>
@@ -111,9 +114,10 @@ function PartnerOneTimePasswordButton({ userId, name }: { userId: string; name: 
   );
 }
 
-export function PartnerUserActions({ userId, name, isActive, mfaEnabled }: { userId: string; name: string; isActive: boolean; mfaEnabled: boolean }) {
+export function PartnerUserActions({ userId, name, isActive, mfaEnabled, partnerRole }: { userId: string; name: string; isActive: boolean; mfaEnabled: boolean; partnerRole?: string }) {
   return (
     <>
+      <ActionButton confirmText={partnerRole === "APPROVER" ? `把「${name}」改為下單人員？` : `把「${name}」改為代理商主管（可核准訂單）？`} action={setPartnerUserRole.bind(null, userId, partnerRole === "APPROVER" ? "KEYER" : "APPROVER")}>{partnerRole === "APPROVER" ? "改為下單人員" : "設為主管"}</ActionButton>
       <ActionButton confirmText={isActive ? `停用「${name}」？停用後立即登出且無法登入。` : `重新啟用「${name}」？`} action={setPartnerUserActive.bind(null, userId, !isActive)}>{isActive ? "停用" : "啟用"}</ActionButton>
       {mfaEnabled && <ActionButton confirmText={`重設「${name}」的 MFA？對方下次登入需重新綁定。`} action={resetPartnerMfa.bind(null, userId)}>重設 MFA</ActionButton>}
       <PartnerOneTimePasswordButton userId={userId} name={name} />

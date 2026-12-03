@@ -9,13 +9,15 @@ import IdleGuard from "@/components/auth/IdleGuard";
 import { PartnerXiaohua } from "@/components/guide/AppXiaohua";
 
 const NAV = [
-  ["", "總覽"], ["/registrations", "客戶報備"], ["/opening", "期初庫存"], ["/pos", "POS 回填"], ["/orders", "下單"],
-  ["/inventory", "庫存查詢"], ["/documents", "文件／報告專區"], ["/security", "帳號安全"],
+  ["", "總覽"], ["/registrations", "客戶報備"], ["/opening", "期初庫存"], ["/orders", "下單"], ["/pos", "POS 銷售明細回填"],
+  ["/inventory", "庫存查詢"], ["/notifications", "通知"], ["/security", "帳號安全"],
 ] as const;
+/** 第一階段暫不開放（2026-12-02 會議）：保留在選單中但反灰、不可點選 */
+const DISABLED_NAV = [["/documents", "文件／報告專區"], ["/spo", "特價（SPO）"]] as const;
 
 /** 代理商入口專用版面：與內部版面完全分開（獨立側邊欄、品牌色） */
-export default function PartnerShell({ code, name, accent, logo, userName, userKey, mustChange, logout, idleLogout, idle, children }: {
-  idle?: { warnMs: number; outMs: number };
+export default function PartnerShell({ code, name, accent, logo, userName, userKey, mustChange, logout, idleLogout, idle, unread = 0, children }: {
+  idle?: { warnMs: number; outMs: number }; unread?: number;
   code: string; name: string; accent: string; logo: string | null; userName: string; userKey: string; mustChange?: boolean;
   logout: () => Promise<void>; idleLogout: () => Promise<void>; children: React.ReactNode;
 }) {
@@ -77,9 +79,16 @@ export default function PartnerShell({ code, name, accent, logo, userName, userK
                 )}
               >
                 {label}
+                {p === "/notifications" && unread > 0 && <span className="ml-2 rounded-full bg-[#F7981C] px-1.5 text-[10px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>}
               </Link>
             );
           })}
+          {!mustChange && DISABLED_NAV.map(([p, label]) => (
+            <span key={p} aria-disabled="true" title="第一階段暫未開放" data-tour={`pnav-${p.slice(1)}`}
+              className="block cursor-not-allowed select-none whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-500">
+              {label}<span className="ml-1.5 text-[10px]">（暫未開放）</span>
+            </span>
+          ))}
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">

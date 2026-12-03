@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { SearchSelect } from "@/components/ui/SearchSelect";
 import BulkPasteDropzone from "@/components/ui/BulkPasteDropzone";
 import { OPENING_COLUMNS, POS_UPLOAD_COLUMNS, REGISTRATION_COLUMNS } from "@/lib/import/type-columns";
@@ -53,7 +53,29 @@ const Lbl = ({ t, children, hint }: { t: string; children: React.ReactNode; hint
   <div><label className="label">{t}</label>{children}{hint && <p className="mt-1 text-[11px] text-slate-400">{hint}</p>}</div>
 );
 
-export function RegistrationForm({ action, accent }: { action: (fd: FormData) => Promise<PartnerResult>; accent?: string }) {
+const APPLICATIONS = ["耳機", "電競耳機", "藍牙／無線耳機", "音箱／喇叭", "車載音響", "麥克風／直播設備", "會議系統", "筆電／PC 音效", "USB 音效卡／DAC", "家電／IoT"];
+const OPENING_REASONS = ["盤點差異", "期初填寫錯誤", "退貨", "樣品／借出", "報廢"];
+
+/** 常用選項下拉＋「其他（自行填寫）」：選其他才出現輸入框 */
+function PickOrOther({ name, options, required, placeholder, maxLength = 120, label }: { name: string; options: string[]; required?: boolean; placeholder?: string; maxLength?: number; label: string }) {
+  const [pick, setPick] = useState("");
+  const ref = useRef<HTMLSelectElement>(null);
+  // 表單送出後 reset 時一併清空
+  useEffect(() => { const f = ref.current?.form; if (!f) return; const r = () => setPick(""); f.addEventListener("reset", r); return () => f.removeEventListener("reset", r); }, []);
+  const other = pick === "__OTHER__";
+  return (
+    <div className="space-y-1">
+      <select ref={ref} aria-label={label} name={other ? undefined : name} required={required} className="input" value={pick} onChange={(e) => setPick(e.target.value)}>
+        <option value="" disabled={required}>請選擇</option>
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        <option value="__OTHER__">其他（自行填寫）</option>
+      </select>
+      {other && <input name={name} aria-label={`${label}（自行填寫）`} required={required} maxLength={maxLength} className="input" placeholder={placeholder ?? "請填寫"} />}
+    </div>
+  );
+}
+
+export function RegistrationForm({ action, accent, products = [] }: { action: (fd: FormData) => Promise<PartnerResult>; accent?: string; products?: { id: string; model: string }[] }) {
   return (
     <PartnerForm action={action} submit="送出報備" accent={accent}>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -61,8 +83,15 @@ export function RegistrationForm({ action, accent }: { action: (fd: FormData) =>
         <Lbl t="客戶名稱（中文）"><input name="nameZh" maxLength={120} className="input" /></Lbl>
         <Lbl t="聯絡窗口*"><input name="contactName" required maxLength={80} className="input" /></Lbl>
         <Lbl t="聯絡方式（Email / 電話）"><input name="contactInfo" maxLength={160} className="input" /></Lbl>
-        <Lbl t="應用*"><input name="application" required maxLength={120} className="input" placeholder="例：電競耳機、車載音響" /></Lbl>
+        <Lbl t="應用*"><PickOrOther name="application" label="應用" options={APPLICATIONS} required placeholder="例：智慧手錶" /></Lbl>
         <Lbl t="預估量（顆／年）*"><input name="estQty" type="number" required min={1} step={1} className="input" /></Lbl>
+        <Lbl t="預計使用料號" hint="可留空">
+          <SearchSelect name="productModel" allowEmpty emptyLabel="（尚未決定）" placeholder="搜尋料號" options={products.map((p) => ({ value: p.model, label: p.model, searchText: p.model }))} />
+          <details className="mt-1 text-xs"><summary className="cursor-pointer text-slate-500">清單沒有（新料號）？手動輸入</summary>
+            <input name="productModelOther" aria-label="手動輸入預計料號" maxLength={60} className="input mt-1" placeholder="例：新開發料號" /></details>
+        </Lbl>
+        <Lbl t="預估單價（US$）" hint="兩位小數，例：0.45"><input name="targetPrice" inputMode="decimal" maxLength={20} className="input" placeholder="0.00" /></Lbl>
+        <Lbl t="專案名稱"><input name="projectName" maxLength={120} className="input" /></Lbl>
       </div>
     </PartnerForm>
   );
@@ -96,6 +125,8 @@ export function RegistrationBatchForm({ action, parseFileAction, templateHref, a
             if (!(r.contactName ?? "").trim()) e.push("缺少聯絡窗口");
             if (!(r.application ?? "").trim()) e.push("缺少應用");
             if (!/^\d+$/.test((r.estQty ?? "").trim()) || Number(r.estQty) <= 0) e.push("預估量須為正整數");
+            const tp = (r.targetPrice ?? "").trim().replace(/^US\$/i, "").replace(/,/g, "");
+            if (tp && !(/^\d+(\.\d+)?$/.test(tp) && Number(tp) > 0)) e.push("預估單價需為大於 0 的數字（US$）");
             return e;
           }}
           confirmLabel="確認送出報備"
@@ -171,13 +202,10 @@ export function OpeningChangeForm({ action, products, accent }: { action: (fd: F
     <PartnerForm action={action} submit="提出修改申請" accent={accent}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Lbl t="產品型號">
-          <select name="productId" required className="input" defaultValue="">
-            <option value="" disabled>請選擇</option>
-            {products.map((p) => <option key={p.productId} value={p.productId}>{p.model}（目前 {p.qty}）</option>)}
-          </select>
+          <SearchSelect name="productId" required placeholder="搜尋料號" options={products.map((p) => ({ value: p.productId, label: `${p.model}（目前 ${p.qty}）`, searchText: p.model }))} />
         </Lbl>
         <Lbl t="修改後數量"><input name="newQty" type="number" required min={0} step={1} className="input" /></Lbl>
-        <Lbl t="修改原因*"><input name="reason" required maxLength={300} className="input" /></Lbl>
+        <Lbl t="修改原因*"><PickOrOther name="reason" label="修改原因" options={OPENING_REASONS} required maxLength={300} placeholder="請說明原因" /></Lbl>
       </div>
     </PartnerForm>
   );

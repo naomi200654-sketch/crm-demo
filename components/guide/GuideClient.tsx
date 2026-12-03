@@ -46,25 +46,27 @@ function topicSpeech(t: GuideTopic): string {
   return [t.title, t.summary, ...t.steps.map((s, n) => `第${n + 1}步，${s}`), ...(t.tips ?? [])].join("。");
 }
 
-export default function GuideClient({ initialRole }: { initialRole: GuideRole }) {
-  const [role, setRole] = useState<GuideRole>(initialRole);
+/** partnerOnly：從代理商入口進來時鎖定「代理商」角色，不顯示內部（業務／主管）頁籤與內容 */
+export default function GuideClient({ initialRole, partnerOnly = false }: { initialRole: GuideRole; partnerOnly?: boolean }) {
+  const [role, setRole] = useState<GuideRole>(partnerOnly ? "partner" : initialRole);
   const [touring, setTouring] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const voice = useXiaohuaVoice("zh-TW");
   const tab = ROLE_TABS.find((r) => r.id === role) ?? ROLE_TABS[0];
   const topics = useMemo(() => GUIDE_TOPICS.filter((t) => t.roles.includes(role)), [role]);
   const faqs = useMemo(() => FAQ.filter((f) => f.roles.includes(role)), [role]);
-  const tourSteps = useMemo(() => guideTourSteps(role), [role]);
+  const tourSteps = useMemo(() => guideTourSteps(role).filter((st) => !(partnerOnly && (st.targets ?? []).some((t) => t.includes("guide-tabs")))), [role, partnerOnly]);
 
   const stopVoice = voice.stop;
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const choose = useCallback((r: GuideRole) => {
+    if (partnerOnly) return;
     setRole(r);
     stopVoice();
     const url = new URL(window.location.href);
     url.searchParams.set("role", r);
     window.history.replaceState(null, "", url.toString());
-  }, [stopVoice]);
+  }, [stopVoice, partnerOnly]);
   const closeTour = useCallback(() => setTouring(false), []);
   const say = voice.speak;
   const speakTopic = useCallback((t: GuideTopic) => {
@@ -86,12 +88,12 @@ export default function GuideClient({ initialRole }: { initialRole: GuideRole })
   useEffect(() => {
     const onPop = () => {
       const r = new URL(window.location.href).searchParams.get("role");
-      if (r === "rep" || r === "manager" || r === "partner") setRole(r);
+      if (!partnerOnly && (r === "rep" || r === "manager" || r === "partner")) setRole(r);
       stopVoice();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [stopVoice]);
+  }, [stopVoice, partnerOnly]);
 
   function onTabKey(e: React.KeyboardEvent, idx: number) {
     let n = idx;
@@ -151,7 +153,7 @@ export default function GuideClient({ initialRole }: { initialRole: GuideRole })
         </section>
 
         {/* 角色頁籤 */}
-        <div role="tablist" aria-label="選擇你的角色" data-tour="guide-tabs" className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl bg-cm-bg p-1.5">
+        <div role="tablist" aria-label="選擇你的角色" data-tour="guide-tabs" hidden={partnerOnly} style={partnerOnly ? { display: "none" } : undefined} className="mt-6 grid grid-cols-3 gap-1.5 rounded-2xl bg-cm-bg p-1.5">
           {ROLE_TABS.map((r, idx) => (
             <button
               key={r.id}

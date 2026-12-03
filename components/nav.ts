@@ -37,6 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/distributors", label: "代理商管理", icon: "Network" },
       { href: "/products", label: "產品型號", icon: "Cpu" },
       { href: "/pricing", label: "價格書與特價", icon: "BadgeDollarSign", seesAllOnly: true },
+      { href: "/admin/erp-quotes", label: "ERP 報價單", icon: "FileText", seesAllOnly: true },
     ],
   },
   {

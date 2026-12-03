@@ -39,7 +39,7 @@ export default async function PartnerLogin({ params, searchParams }: { params: P
           {isDemo ? "示範站已關閉兩步驟驗證；正式站代理商一律需要 TOTP" : "代理商帳號一律需要兩步驟驗證（TOTP）。"}
         </p>
         <p className="mt-3 text-center">
-          <a href="/guide?role=partner" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-medium text-cm-blue shadow-sm ring-1 ring-cm-mist hover:ring-cm-sky focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cm-blue">📘 第一次使用？看小驊操作手冊</a>
+          <a href="/guide?role=partner&view=partner" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-medium text-cm-blue shadow-sm ring-1 ring-cm-mist hover:ring-cm-sky focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cm-blue">📘 第一次使用？看小驊操作手冊</a>
         </p>
       </div>
     </main>

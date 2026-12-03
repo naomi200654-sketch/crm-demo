@@ -8,8 +8,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ code: s
   const buf = await buildTwoSheetTemplate({
     headers: REGISTRATION_COLUMNS.map((c) => c.label),
     samples: [
-      ["Example Audio Ltd（範例，請刪除）", "範例音響", "王小明", "demo@example.com", "耳機", 10000],
-      ["Demo Consumer Inc（範例，請刪除）", "範例消費電子", "李示範", "", "音箱", 5000],
+      ["Example Audio Ltd（範例，請刪除）", "範例音響", "王小明", "demo@example.com", "耳機", 10000, "ZQ1001", 0.45, "範例耳機專案"],
+      ["Demo Consumer Inc（範例，請刪除）", "範例消費電子", "李示範", "", "音箱", 5000, "", "", ""],
     ],
     notes: REGISTRATION_COLUMNS.map((c) => [c.label, c.required ? "必填" : "選填"] as [string, string]),
   });

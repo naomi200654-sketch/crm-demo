@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Bell, LogOut, Menu, Search } from "lucide-react";
+import { Bell, Inbox, LogOut, Menu, Search } from "lucide-react";
 import clsx from "clsx";
 import Sidebar from "./Sidebar";
 import { setRegionFilter } from "@/app/actions/region";
@@ -15,7 +15,7 @@ import { InternalXiaohua } from "@/components/guide/AppXiaohua";
 
 type U = { id: string; name: string; role: string; region: string; isDivisionHead: boolean; mfaEnabled: boolean };
 
-export default function Shell({ user, regionFilter, overdue = 0, idle, children }: { user: U; regionFilter: string; overdue?: number; idle?: { warnMs: number; outMs: number }; children: React.ReactNode }) {
+export default function Shell({ user, regionFilter, overdue = 0, unread = 0, idle, children }: { user: U; regionFilter: string; overdue?: number; unread?: number; idle?: { warnMs: number; outMs: number }; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -53,6 +53,10 @@ export default function Shell({ user, regionFilter, overdue = 0, idle, children 
             <input name="q" className="input min-w-0 pl-9" placeholder="全域搜尋：料號、代理商、客戶、商機…" />
           </form>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <Link href="/notifications" className="btn-ghost relative !p-2" title={unread > 0 ? `${unread} 則未讀通知` : "通知"} aria-label="通知">
+              <Inbox size={17} />
+              {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>}
+            </Link>
             <Link href="/visits?view=overdue" className="btn-ghost relative !p-2" title={overdue > 0 ? `${overdue} 項逾期待辦` : "沒有逾期待辦"} aria-label="逾期待辦">
               <Bell size={17} />
               {overdue > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">{overdue > 99 ? "99+" : overdue}</span>}

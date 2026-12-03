@@ -6,13 +6,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
+import { ensureCustomerCodes } from "@/lib/customers/code";
 import { fail, parseForm, zDate, zEmailOpt, zNum, zOpt, zReq, zRegion } from "@/lib/form";
 import { parseDateInput } from "@/lib/format";
 import {
   assertCanDelete, isHead, assertCanManageDistributor, assertOwned, PermissionError, seesAll, type SessionUser,
 } from "@/lib/scope";
 import type { ActionResult } from "@/components/ui";
-import { DEMO_MODE_SECURITY_MSG, demoMode } from "@/lib/security/config";
 
 const optDate = (label: string) => zDate(label).optional().or(z.literal("")).transform((v) => v || null);
 
@@ -79,12 +79,6 @@ export async function updateDistributor(id: string, fd: FormData): Promise<Actio
     const s = await requireSession();
     assertCanManageDistributor(s);
     const d = parseForm(distSchema, fd);
-    if (demoMode()) {
-      // 示範站：有代理商入口帳號的代理商不可停用或更改代碼／入口代碼，避免共用示範帳號被鎖住
-      const cur = await prisma.distributor.findUnique({ where: { id }, select: { code: true, portalSlug: true, _count: { select: { users: true } } } });
-      if (cur && cur._count.users > 0 && (d.isActive !== "on" || d.code !== cur.code || (d.portalSlug ?? d.code) !== cur.portalSlug))
-        return { ok: false, error: DEMO_MODE_SECURITY_MSG };
-    }
     await checkOwner(d.ownerId);
     const dup = await prisma.distributor.findFirst({ where: { code: d.code, id: { not: id } }, select: { id: true } });
     if (dup) throw new Error("代理商代碼已存在");
@@ -216,6 +210,51 @@ export async function confirmDistributorOwner(id: string): Promise<ActionResult>
     await logAudit(s.userId, "APPROVE", "Distributor", id, { ownerConfirmed: true, ownerId: d.ownerId, region: d.region }, id);
     revalidatePath("/distributors"); revalidatePath(`/distributors/${id}`);
     return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** 2026-12-03 會議：代理商基本資料（訂單抬頭／Bill to／Ship to／付款條件／交易條件）與客戶代碼前綴。管理者設定一次，每張訂單自動帶入 */
+const profileSchema = z.object({
+  legalName: z.string().trim().max(200).optional().transform((v) => v || null),
+  companyAddress: z.string().trim().max(500).optional().transform((v) => v || null),
+  billTo: z.string().trim().max(500).optional().transform((v) => v || null),
+  shipTo: z.string().trim().max(500).optional().transform((v) => v || null),
+  paymentTerms: z.string().trim().max(120).optional().transform((v) => v || null),
+  incoterms: z.string().trim().max(120).optional().transform((v) => v || null),
+  customerCodePrefix: z.string().trim().toUpperCase().optional().transform((v) => v || null)
+    .refine((v) => v === null || /^[A-Z]$/.test(v), "客戶代碼前綴需為 1 個英文字母（例：O、F、P）"),
+});
+export async function updateDistributorProfile(id: string, fd: FormData): Promise<ActionResult> {
+  try {
+    const s = await requireSession();
+    assertCanManageDistributor(s);
+    const d = profileSchema.parse(Object.fromEntries(["legalName", "companyAddress", "billTo", "shipTo", "paymentTerms", "incoterms", "customerCodePrefix"].map((k) => [k, String(fd.get(k) ?? "")])));
+    if (d.customerCodePrefix) {
+      const dup = await prisma.distributor.findFirst({ where: { customerCodePrefix: d.customerCodePrefix, id: { not: id } }, select: { name: true } });
+      if (dup) throw new Error(`前綴「${d.customerCodePrefix}」已被 ${dup.name} 使用，請換一個字母`);
+    }
+    await prisma.distributor.update({ where: { id }, data: d });
+    // 已有代碼的客戶不改號；只替沒有代碼的客戶補編
+    const n = await ensureCustomerCodes(prisma, id);
+    await logAudit(s.userId, "UPDATE", "Distributor", id, { profile: true, prefix: d.customerCodePrefix, coded: n });
+    revalidatePath(`/distributors/${id}`);
+    return { ok: true, message: n ? `已儲存，並補編 ${n} 個客戶代碼` : "已儲存" } as ActionResult;
+  } catch (e) {
+    return fail(e);
+  }
+}
+export async function backfillCustomerCodes(id: string): Promise<ActionResult> {
+  try {
+    const s = await requireSession();
+    assertCanManageDistributor(s);
+    const d = await prisma.distributor.findUnique({ where: { id }, select: { customerCodePrefix: true } });
+    if (!d?.customerCodePrefix) throw new Error("請先設定客戶代碼前綴");
+    const n = await ensureCustomerCodes(prisma, id);
+    await logAudit(s.userId, "UPDATE", "Distributor", id, { backfillCodes: n });
+    revalidatePath(`/distributors/${id}`);
+    return { ok: true, message: n ? `已補編 ${n} 個客戶代碼` : "所有客戶都已有代碼" } as ActionResult;
   } catch (e) {
     return fail(e);
   }

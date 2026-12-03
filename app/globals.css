@@ -17,7 +17,7 @@
   .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2; }
   .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2; }
   .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2; }
-  /* 手冊與小驊（原廠官網色系） */
+  /* 手冊（原廠官網色系） */
   .btn-cm { @apply btn bg-cm-blue text-white hover:bg-cm-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-blue focus-visible:ring-offset-2; }
   .btn-cm-soft { @apply btn border border-cm-line bg-white text-cm-blue hover:bg-cm-cloud focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-blue focus-visible:ring-offset-2; }
   .btn-cm-ghost { @apply btn text-cm-slate hover:bg-cm-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cm-blue focus-visible:ring-offset-2; }
@@ -27,23 +27,3 @@
   .td { @apply px-3 py-2 text-sm; }
   .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium; }
 }
-
-/* 小驊說話動畫（語音朗讀中）；尊重「減少動態」設定 */
-@keyframes xh-talk {
-  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
-  25% { transform: translateY(-2px) rotate(-4deg) scale(1.04); }
-  50% { transform: translateY(0) rotate(0deg) scale(1); }
-  75% { transform: translateY(-1px) rotate(4deg) scale(1.03); }
-}
-@keyframes xh-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-.xh-talk { animation: xh-talk 0.55s ease-in-out infinite; transform-origin: 50% 85%; }
-.xh-float { animation: xh-float 3s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .xh-talk, .xh-float { animation: none; }
-}
-/* 示範站：頂端橫幅固定 2.25rem，內部系統外框扣掉橫幅高度，避免雙捲軸 */
-.demo-on .h-screen { height: calc(100vh - 2.25rem); }
-.demo-on .min-h-screen { min-height: calc(100vh - 2.25rem); }

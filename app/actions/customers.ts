@@ -1,5 +1,6 @@
 "use server";
 
+import { ensureCustomerCodesSafe } from "@/lib/customers/code";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -77,6 +78,7 @@ export async function createCustomer(fd: FormData): Promise<CustomerResult> {
     const c = await prisma.customer.create({
       data: { name: d.name, nameZh: d.nameZh, region: d.region, distributorId: d.distributorId, contact: d.contact, tier: d.tier, status: d.status, note: d.note, ownerId },
     });
+    await ensureCustomerCodesSafe(c.distributorId); // 自動編客戶代碼
     await logAudit(s.userId, "CREATE", "Customer", c.id, { name: c.name });
     revalidatePath("/customers");
     return { ok: true };

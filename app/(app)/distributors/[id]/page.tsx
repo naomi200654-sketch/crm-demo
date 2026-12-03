@@ -57,7 +57,7 @@ export default async function DistributorDetail({ params }: { params: Promise<{ 
     prisma.shipment.findMany({ where: { distributorId: id, shipDate: { gte: since } }, select: { qty: true, shipDate: true } }),
     prisma.posSale.findMany({ where: { distributorId: id, saleDate: { gte: since } }, select: { qty: true, saleDate: true } }),
     all ? prisma.user.findMany({ where: scope.user(s), select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve([]),
-    prisma.user.findMany({ where: { role: "DISTRIBUTOR", distributorId: id }, orderBy: { username: "asc" }, select: { id: true, username: true, name: true, email: true, isActive: true, mfaEnabled: true, mustChangePassword: true, lockedUntil: true } }),
+    prisma.user.findMany({ where: { role: "DISTRIBUTOR", distributorId: id }, orderBy: { username: "asc" }, select: { id: true, username: true, name: true, email: true, isActive: true, mfaEnabled: true, mustChangePassword: true, lockedUntil: true, partnerRole: true } }),
     prisma.posSale.findMany({ where: { distributorId: id }, orderBy: [{ saleDate: "desc" }, { createdAt: "desc" }], take: 20, select: { id: true, qty: true, saleDate: true, source: true, customer: { select: { name: true } }, product: { select: { model: true } } } }),
     prisma.distributorDocument.findMany({
       where: { AND: [{ distributorId: id }, internalDocWhere(s)] }, orderBy: [{ type: "asc" }, { period: "desc" }, { version: "desc" }],
@@ -224,15 +224,16 @@ export default async function DistributorDetail({ params }: { params: Promise<{ 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
           <div><h2 className="card-title">代理商入口帳號</h2>
-            <p className="text-xs text-slate-500">入口網址：<span className="font-mono">/partner/{d.portalSlug ?? "（尚未設定入口代碼）"}/login</span>・代理商帳號一律強制 MFA</p></div>
+            <p className="text-xs text-slate-500">入口網址：<span className="font-mono">/partner/{d.portalSlug ?? "（尚未設定入口代碼）"}/login</span>・代理商帳號一律強制 MFA・首次登入強制改密碼・每家最多 5 個啟用帳號（{partnerUsers.filter((u) => u.isActive).length}/5）</p></div>
           {canEdit && d.portalSlug && <CreatePartnerUserModal distributorId={d.id} />}
         </div>
         {partnerUsers.length === 0 ? <Empty>尚無入口帳號</Empty> : (
-          <table className="w-full"><thead className="bg-slate-50"><tr><th className="th">帳號</th><th className="th">姓名</th><th className="th">Email</th><th className="th">狀態</th><th className="th">MFA</th>{canEdit && <th className="th" />}</tr></thead>
+          <table className="w-full"><thead className="bg-slate-50"><tr><th className="th">帳號</th><th className="th">姓名</th><th className="th">Email</th><th className="th">角色</th><th className="th">狀態</th><th className="th">MFA</th>{canEdit && <th className="th" />}</tr></thead>
             <tbody className="divide-y divide-slate-100">
               {partnerUsers.map((u) => (
                 <tr key={u.id}>
                   <td className="td font-mono text-xs">{u.username}</td><td className="td">{u.name}</td><td className="td">{u.email}</td>
+                  <td className="td text-xs">{u.partnerRole === "APPROVER" ? "主管（可核准）" : "下單人員"}</td>
                   <td className="td">
                     <div className="flex flex-wrap items-center gap-1">
                       {u.isActive ? (u.lockedUntil && u.lockedUntil > new Date() ? <Tag tone="red">鎖定中</Tag> : <Tag tone="green">啟用</Tag>) : <Tag tone="gray">停用</Tag>}
@@ -240,7 +241,7 @@ export default async function DistributorDetail({ params }: { params: Promise<{ 
                     </div>
                   </td>
                   <td className="td">{u.mfaEnabled ? <Tag tone="green">已綁定</Tag> : <Tag tone="amber">未綁定（首次登入綁定）</Tag>}</td>
-                  {canEdit && <td className="td whitespace-nowrap text-right"><PartnerUserActions userId={u.id} name={u.name} isActive={u.isActive} mfaEnabled={u.mfaEnabled} /></td>}
+                  {canEdit && <td className="td whitespace-nowrap text-right"><PartnerUserActions userId={u.id} name={u.name} isActive={u.isActive} mfaEnabled={u.mfaEnabled} partnerRole={u.partnerRole} /></td>}
                 </tr>
               ))}
             </tbody>

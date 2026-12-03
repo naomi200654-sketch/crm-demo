@@ -61,13 +61,13 @@ export default async function DashboardPage() {
   const alerts: AlertItem[] = [];
   if (s.role === "ADMIN") alerts.push({ href: "/admin/audit?alert=1", title: `稽核告警 ${alertCount} 筆`, detail: "近 7 天大量匯出或非工作時間操作", tone: "amber" });
   if (staleCount > 0) alerts.push({ href: "/opportunities?view=list&stale=1", title: `${staleCount} 筆商機建議結案`, detail: "評估中或更早階段，超過 90 天未更新", tone: "amber" });
-  if (expiredRegs > 0) alerts.push({ href: "/registrations", title: `${expiredRegs} 筆客戶報備已逾期`, detail: "核准後超過 3 個月未更新，須重新確認", tone: "amber" });
+  if (expiredRegs > 0) alerts.push({ href: "/registrations", title: `${expiredRegs} 筆客戶註冊已逾期`, detail: "核准後超過 3 個月未更新，須重新確認", tone: "amber" });
   if (d.overdueCount > 0) alerts.push({ href: "/visits?view=overdue", title: `${d.overdueCount} 項待辦已逾期`, detail: "請儘速處理", tone: "red" });
 
   const reviewHref = pendingRegs > 0 ? "/registrations" : "/distributor-orders";
   const reviewNote = pendingReview === 0
     ? "目前沒有待審事項"
-    : [pendingRegs ? `報備 ${pendingRegs}` : null, pendingOrders ? `訂單 ${pendingOrders}` : null].filter(Boolean).join("、");
+    : [pendingRegs ? `註冊 ${pendingRegs}` : null, pendingOrders ? `訂單 ${pendingOrders}` : null].filter(Boolean).join("、");
 
   return (
     <div className="space-y-5">

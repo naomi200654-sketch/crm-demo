@@ -5,12 +5,12 @@ import { requireSession } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 import { isHead, scope, seesAll } from "@/lib/scope";
 import { computeInventory } from "@/lib/inventory";
-import { ActionButton } from "@/components/ui";
+import { ActionButton, FormModal } from "@/components/ui";
 import { PageHeader, RegionBadge, Tag, Empty } from "@/components/server-ui";
 import { CUSTOMER_STATUS_LABEL, CUSTOMER_STATUS_TONE } from "@/lib/constants";
 import { currentYearMonth, formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, toDateInput } from "@/lib/format";
 import { DistContactModal, DistributorFormModal, TransferDistributorModal } from "@/components/distributors/forms";
-import { confirmDistributorOwner, deleteDistContact, deleteDistributor } from "@/app/actions/distributors";
+import { backfillCustomerCodes, confirmDistributorOwner, deleteDistContact, deleteDistributor, updateDistributorProfile } from "@/app/actions/distributors";
 import { CreatePartnerUserModal, PartnerUserActions } from "@/components/distributors/PartnerUsers";
 import { InternalUploadModal } from "@/components/documents/DocUploadInternal";
 import { uploadInternalDocument } from "@/app/actions/documents";
@@ -37,6 +37,7 @@ export default async function DistributorDetail({ params }: { params: Promise<{ 
     select: {
       id: true, name: true, code: true, region: true, note: true, isActive: true, ownerConfirmed: true, source: true, erpCustomerCode: true, ownerId: true, owner: { select: { name: true } }, portalSlug: true, brandColor: true, logo: true,
       contractStart: true, contractEnd: true, paymentTerms: true, creditLimit: true, rebateRate: true,
+      legalName: true, companyAddress: true, billTo: true, shipTo: true, incoterms: true, customerCodePrefix: true,
       contacts: { select: { id: true, name: true, title: true, email: true, phone: true, isPrimary: true }, orderBy: [{ isPrimary: "desc" }, { name: "asc" }] },
     },
   });
@@ -66,6 +67,7 @@ export default async function DistributorDetail({ params }: { params: Promise<{ 
   ]);
 
   const canEdit = all || d.ownerId === s.userId;
+  const uncoded = await prisma.customer.count({ where: { distributorId: d.id, code: null } });
   const shipBy = new Map<string, number>(), posBy = new Map<string, number>();
   for (const r of shipRaw) { const k = toDateInput(r.shipDate).slice(0, 7); shipBy.set(k, (shipBy.get(k) ?? 0) + r.qty); }
   for (const r of posRaw) { const k = toDateInput(r.saleDate).slice(0, 7); posBy.set(k, (posBy.get(k) ?? 0) + r.qty); }
@@ -219,6 +221,36 @@ export default async function DistributorDetail({ params }: { params: Promise<{ 
             </tbody>
           </table>
         )}
+      </section>
+
+      <section className="card" data-testid="dist-profile">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          <div><h2 className="card-title">訂單基本資料與客戶代碼</h2>
+            <p className="text-xs text-slate-500">設定一次即可；代理商下單時自動帶入並印在「{d.legalName || d.name} Purchase Order」上，代理商無法修改。</p></div>
+          {canEdit && <div className="flex flex-wrap gap-2">
+            <FormModal trigger="編輯基本資料" title="訂單基本資料與客戶代碼前綴" wide action={updateDistributorProfile.bind(null, d.id)}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2"><label className="label">公司全名（訂單抬頭）</label><input name="legalName" defaultValue={d.legalName ?? ""} maxLength={200} className="input" placeholder={d.name} /></div>
+                <div className="sm:col-span-2"><label className="label">公司地址</label><input name="companyAddress" defaultValue={d.companyAddress ?? ""} maxLength={500} className="input" /></div>
+                <div><label className="label">Bill to（帳單／發票地址）</label><textarea name="billTo" defaultValue={d.billTo ?? ""} maxLength={500} rows={3} className="input" /></div>
+                <div><label className="label">Ship to（出貨地址）</label><textarea name="shipTo" defaultValue={d.shipTo ?? ""} maxLength={500} rows={3} className="input" /></div>
+                <div><label className="label">付款條件</label><input name="paymentTerms" list="pt-opts" defaultValue={d.paymentTerms ?? ""} maxLength={120} className="input" />
+                  <datalist id="pt-opts"><option value="T/T in advance" /><option value="T/T 30 days" /><option value="T/T 45 days" /><option value="T/T 60 days" /><option value="O/A 30 days" /></datalist></div>
+                <div><label className="label">交易條件（Incoterms）</label><select name="incoterms" defaultValue={d.incoterms ?? ""} className="input">
+                  <option value="">（未設定）</option>{["FOB Taiwan", "FOB Hong Kong", "EXW Taiwan", "CIF", "CIP", "DAP", "DDP"].map((x) => <option key={x} value={x}>{x}</option>)}
+                  {d.incoterms && !["FOB Taiwan", "FOB Hong Kong", "EXW Taiwan", "CIF", "CIP", "DAP", "DDP"].includes(d.incoterms) && <option value={d.incoterms}>{d.incoterms}</option>}</select></div>
+                <div><label className="label">客戶代碼前綴（1 個英文字母）</label><input name="customerCodePrefix" defaultValue={d.customerCodePrefix ?? ""} maxLength={1} pattern="[A-Za-z]" className="input uppercase" placeholder="例：O" />
+                  <p className="mt-1 text-xs text-slate-500">新客戶自動編為「前綴＋3 碼」（例 O001）。已有代碼的客戶不會改號（轉到別家代理商也保留原代碼）。</p></div>
+              </div>
+            </FormModal>
+            {d.customerCodePrefix && <ActionButton className="btn-secondary" action={backfillCustomerCodes.bind(null, d.id)}>補編客戶代碼{uncoded > 0 ? `（${uncoded} 個未編）` : ""}</ActionButton>}
+          </div>}
+        </div>
+        <dl className="grid gap-x-6 gap-y-2 p-4 text-sm sm:grid-cols-2">
+          {([["公司全名", d.legalName], ["公司地址", d.companyAddress], ["Bill to", d.billTo], ["Ship to", d.shipTo], ["付款條件", d.paymentTerms], ["交易條件", d.incoterms], ["客戶代碼前綴", d.customerCodePrefix ? `${d.customerCodePrefix}（例 ${d.customerCodePrefix}001；尚未編碼 ${uncoded} 個）` : null]] as const).map(([k, v]) => (
+            <div key={k}><dt className="text-xs text-slate-500">{k}</dt><dd className="whitespace-pre-line">{v || <span className="text-amber-700">未設定</span>}</dd></div>
+          ))}
+        </dl>
       </section>
 
       <section className="card">

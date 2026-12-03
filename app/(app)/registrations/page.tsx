@@ -1,7 +1,7 @@
 import { requireSession } from "@/lib/session";
 import { listOpeningRequestsForReview, listRegistrationsForReview } from "@/lib/internal/review";
 import { PageHeader, Empty } from "@/components/server-ui";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
+import { formatDate, formatDateTime, formatAsp, formatNumber } from "@/lib/format";
 import { ApproveForm, OpeningReviewButtons, RejectModal } from "@/components/registrations/ReviewActions";
 import { approveRegAction, reconfirmRegAction, rejectRegAction, reviewOpeningAction } from "@/app/actions/registrations";
 import { registrationExpired } from "@/lib/dts-rules";
@@ -31,7 +31,7 @@ export default async function RegistrationsPage() {
               </div>
               <div className="text-xs text-slate-500">{formatDateTime(r.createdAt)}</div>
             </div>
-            <div className="text-sm text-slate-600">代理商：<b>{r.distributor.name}</b>（{r.distributor.code}，負責業務 {r.distributor.owner?.name ?? "未指定"}）・窗口 {r.contactName}{r.contactInfo ? `（${r.contactInfo}）` : ""}・應用 {r.application}・預估量 {formatNumber(r.estQty)}</div>
+            <div className="text-sm text-slate-600">代理商：<b>{r.distributor.name}</b>（{r.distributor.code}，負責業務 {r.distributor.owner?.name ?? "未指定"}）・窗口 {r.contactName}{r.contactInfo ? `（${r.contactInfo}）` : ""}・應用 {r.application}・預估量 {formatNumber(r.estQty)}{r.projectName ? `・專案 ${r.projectName}` : ""}{r.productModel ? `・預計料號 ${r.productModel}` : ""}{r.targetPrice != null ? `・預估單價 ${formatAsp(r.targetPrice)}` : ""}</div>
             {r.info && (r.info.customers.length > 0 || r.info.registrations.length > 0) && (
               <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
                 <div className="font-medium">查重結果（僅內部可見）</div>

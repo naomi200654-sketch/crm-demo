@@ -41,6 +41,9 @@ export const REGISTRATION_COLUMNS: ColumnDef[] = [
   { key: "contactInfo", label: "聯絡方式", aliases: ["contactinfo", "email", "電話"] },
   { key: "application", label: "應用", aliases: ["application", "應用"], required: true },
   { key: "estQty", label: "預估量（顆／年）", aliases: ["estqty", "qty", "數量", "預估量"], required: true },
+  { key: "productModel", label: "預計使用料號", aliases: ["productmodel", "model", "料號", "預計料號", "型號"] },
+  { key: "targetPrice", label: "預估單價（US$）", aliases: ["targetprice", "price", "unitprice", "單價", "預估單價"] },
+  { key: "projectName", label: "專案名稱", aliases: ["projectname", "project", "專案", "專案名稱"] },
 ];
 
 export const OPENING_COLUMNS: ColumnDef[] = [
@@ -49,9 +52,9 @@ export const OPENING_COLUMNS: ColumnDef[] = [
 ];
 
 export const ORDER_PASTE_COLUMNS: ColumnDef[] = [
+  { key: "customer", label: "終端客戶", aliases: ["customer", "endcustomer", "終端客戶", "客戶", "客戶名稱"], required: true },
   { key: "model", label: "料號", aliases: ["model", "料號", "pn", "產品型號"], required: true },
   { key: "qty", label: "數量", aliases: ["qty", "quantity", "數量"], required: true },
-  { key: "customer", label: "客戶", aliases: ["customer", "客戶", "客戶名稱"] },
 ];
 
 export const OPP_PASTE_COLUMNS: ColumnDef[] = [

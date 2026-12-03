@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePartner } from "@/lib/partner/tenant";
-import { createRegistration } from "@/lib/partner/registrations";
+import { partnerDocsEnabled, PHASE1_DISABLED_MSG } from "@/lib/partner/features";
+import { createRegistration, notifyRegistrationSubmitted } from "@/lib/partner/registrations";
 import { addPosSale, importPosFile, importPosRecords } from "@/lib/partner/pos";
 import { parseUploadedTable } from "@/lib/import/parse-upload";
 import { requestOpeningChange, submitOpening } from "@/lib/partner/opening";
-import { createOrder, quoteOrder } from "@/lib/partner/orders";
+import { createOrder, distApproveOrder, distRejectOrder, quoteOrder } from "@/lib/partner/orders";
+import { markAllRead } from "@/lib/notify";
 import { saveDocument } from "@/lib/documents/service";
 import { UPLOAD_EXTS } from "@/lib/files/validate";
 import { DOC_TYPES } from "@/lib/documents/types";
@@ -31,7 +33,11 @@ const obj = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([, v]
 export async function submitRegistration(code: string, fd: FormData): Promise<PartnerResult> {
   try {
     const ctx = await requirePartner(code);
-    const r = await createRegistration(ctx, obj(fd));
+    const o = obj(fd) as Record<string, unknown>;
+    // 料號下拉沒選、但手動輸入了新料號 → 以手動輸入為準
+    if (!String(o.productModel ?? "").trim() && typeof o.productModelOther === "string" && o.productModelOther.trim()) o.productModel = o.productModelOther;
+    delete o.productModelOther;
+    const r = await createRegistration(ctx, o);
     revalidatePath(`/partner/${code}/registrations`);
     return { ok: true, dup: r.dup, message: r.dup ? "已送出。疑似重複，將由業務確認。目前狀態：待審" : "已送出，目前狀態：待審" };
   } catch (e) { return fail(e); }
@@ -82,6 +88,7 @@ export async function uploadPosAction(code: string, fd: FormData): Promise<Partn
 export async function uploadDocumentAction(code: string, fd: FormData): Promise<PartnerResult> {
   try {
     const ctx = await requirePartner(code);
+    if (!partnerDocsEnabled()) return { ok: false, error: PHASE1_DISABLED_MSG };
     const f = fd.get("file");
     if (!(f instanceof File)) return { ok: false, error: "請選擇檔案" };
     const type = String(fd.get("type") ?? "");
@@ -109,9 +116,31 @@ export async function submitOrderAction(code: string, input: unknown): Promise<P
   try {
     const ctx = await requirePartner(code);
     const o = await createOrder(ctx, input);
-    revalidatePath(`/partner/${code}/orders`);
-    return { ok: true, message: `訂單 ${o.number} 已送出，待原廠業務確認`, id: o.id };
+    revalidatePath(`/partner/${code}`, "layout");
+    return { ok: true, message: o.status === "DIST_REVIEW" ? `訂單 ${o.number} 已送出，待貴公司主管核准` : `訂單 ${o.number} 已送出，待原廠業務確認`, id: o.id };
   } catch (e) { return fail(e); }
+}
+/** 代理商主管核准自家訂單（第一關）→ 送交原廠業務 */
+export async function distApproveOrderAction(code: string, id: string): Promise<PartnerResult> {
+  try {
+    const ctx = await requirePartner(code);
+    await distApproveOrder(ctx, id);
+    revalidatePath(`/partner/${code}`, "layout");
+    return { ok: true, message: "已核准，訂單已送交原廠業務" };
+  } catch (e) { return fail(e); }
+}
+export async function distRejectOrderAction(code: string, id: string, fd: FormData): Promise<PartnerResult> {
+  try {
+    const ctx = await requirePartner(code);
+    await distRejectOrder(ctx, id, String(fd.get("reason") ?? ""));
+    revalidatePath(`/partner/${code}`, "layout");
+    return { ok: true, message: "已退回給下單人員" };
+  } catch (e) { return fail(e); }
+}
+export async function partnerMarkAllReadAction(code: string): Promise<void> {
+  const ctx = await requirePartner(code);
+  await markAllRead(ctx.userId);
+  revalidatePath(`/partner/${code}`, "layout");
 }
 
 export async function partnerLogout(code: string) {
@@ -173,18 +202,20 @@ export async function submitRegistrationsBatchAction(code: string, records: Reco
     const ctx = await requirePartner(code);
     if (!records.length) return { ok: false, error: "沒有可送出的列" };
     if (records.length > 200) return { ok: false, error: "一次最多 200 筆報備" };
-    let ok = 0, dups = 0;
+    let ok = 0, dups = 0, firstOk = "";
     const errors: { row: number; reason: string }[] = [];
     for (let i = 0; i < records.length; i++) {
       try {
-        const r = await createRegistration(ctx, records[i]);
+        const r = await createRegistration(ctx, records[i], { silent: true });
         ok++;
+        if (!firstOk) firstOk = String(records[i]?.nameEn ?? "");
         if (r.dup) dups++;
       } catch (e) {
         errors.push({ row: i + 1, reason: e instanceof Error ? e.message : "送出失敗" });
       }
     }
     revalidatePath(`/partner/${code}/registrations`);
+    if (ok) await notifyRegistrationSubmitted(ctx.distributorId, ok, firstOk);
     if (!ok) return { ok: false, error: "全部列都未能送出", errors, totalErrors: errors.length };
     if (errors.length) return { ok: true, message: `已送出 ${ok} 筆（其中 ${dups} 筆疑似重複）；${errors.length} 筆失敗`, errors, totalErrors: errors.length };
     return { ok: true, dup: dups > 0, message: dups ? `已送出 ${ok} 筆，其中 ${dups} 筆疑似重複，將由業務確認` : `已送出 ${ok} 筆報備，目前狀態：待審` };

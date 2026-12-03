@@ -1,5 +1,6 @@
 "use server";
 
+import { partnerMaxAccounts } from "@/lib/partner/features";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -462,6 +463,17 @@ export async function bulkCreatePartnerUsers(rows: unknown): Promise<BulkPartner
       }
     }
 
+    // 每家代理商最多 5 個啟用帳號（含本批）
+    {
+      const max = partnerMaxAccounts();
+      const perDist = new Map<string, number[]>();
+      for (const row of parsedRows) if (row.distributorId) perDist.set(row.distributorId, [...(perDist.get(row.distributorId) ?? []), row.rowNum]);
+      for (const [did, rowNums] of perDist) {
+        const n = await prisma.user.count({ where: { distributorId: did, role: "DISTRIBUTOR", isActive: true } });
+        if (n + rowNums.length > max) for (const rn of rowNums.slice(Math.max(0, max - n))) addErr(rn, `此代理商最多 ${max} 個啟用帳號（目前 ${n} 個）`);
+      }
+    }
+
     if (rowErrMap.size > 0) {
       const rowErrors: BulkRowError[] = [...rowErrMap.entries()]
         .sort((a, b) => a[0] - b[0])
@@ -475,9 +487,13 @@ export async function bulkCreatePartnerUsers(rows: unknown): Promise<BulkPartner
       return { row, initialPassword, passwordHash };
     });
 
+    // 帳號角色：該代理商尚無主管帳號時，本批第一個帳號設為主管，其餘為下單人員
+    const hasApprover = new Set((await prisma.user.findMany({ where: { distributorId: { in: [...new Set(parsedRows.map((r) => r.distributorId))] }, role: "DISTRIBUTOR", partnerRole: "APPROVER", isActive: true }, select: { distributorId: true } })).map((u) => u.distributorId));
     const createdUsers = await prisma.$transaction(async (tx) => {
       const out: (BulkPartnerCreated & { id: string; distributorId: string })[] = [];
       for (const item of prepared) {
+        const partnerRole = hasApprover.has(item.row.distributorId) ? "KEYER" : "APPROVER";
+        hasApprover.add(item.row.distributorId);
         const u = await tx.user.create({
           data: {
             username: item.row.username,
@@ -486,6 +502,7 @@ export async function bulkCreatePartnerUsers(rows: unknown): Promise<BulkPartner
             role: "DISTRIBUTOR",
             region: item.row.region,
             distributorId: item.row.distributorId,
+            partnerRole,
             passwordHash: item.passwordHash,
             mustChangePassword: true,
             isActive: true,

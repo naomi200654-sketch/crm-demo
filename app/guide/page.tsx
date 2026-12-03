@@ -8,8 +8,9 @@ export const metadata: Metadata = {
 };
 
 /** 公開的操作手冊：純靜態內容，不讀資料庫、不需登入（middleware 放行 /guide）。 */
-export default async function GuidePage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
-  const { role } = await searchParams;
+export default async function GuidePage({ searchParams }: { searchParams: Promise<{ role?: string; view?: string }> }) {
+  const { role, view } = await searchParams;
   const initial: GuideRole = role === "manager" || role === "partner" ? role : "rep";
-  return <GuideClient initialRole={initial} />;
+  // view=partner（代理商入口連進來）：只顯示代理商內容，不能切換到內部角色
+  return <GuideClient initialRole={view === "partner" ? "partner" : initial} partnerOnly={view === "partner"} />;
 }

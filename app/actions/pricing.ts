@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/session";
 import { activatePriceBook, approveSpo, createPriceBook, createSpo, rejectSpo, submitSpo, upsertEntry } from "@/lib/pricing/admin";
-import { confirmOrder, rejectOrder, setOrderStatus } from "@/lib/internal/orders";
+import { confirmOrder, rejectOrder, setOrderStatus, updateLineQuoteNo } from "@/lib/internal/orders";
 import { fail } from "@/lib/form";
 import type { ActionResult } from "@/components/ui";
 
@@ -44,4 +44,11 @@ export async function orderStatusAction(id: string, to: string): Promise<ActionR
     if (to !== "SHIPPED" && to !== "CANCELLED") throw new Error("狀態不正確");
     await setOrderStatus(s, id, to); return done("/distributor-orders", "/pricing");
   } catch (e) { return fail(e); }
+}
+
+/** 內部審核：修改某行 ERP 報價單號 */
+export async function updateLineQuoteAction(orderId: string, lineId: string, fd: FormData): Promise<ActionResult> {
+  try { const s = await requireSession(); const picked = fd.get("quoteNo");
+    const v = typeof picked === "string" ? picked.trim() : "";
+    await updateLineQuoteNo(s, orderId, lineId, v); return done("/distributor-orders"); } catch (e) { return fail(e); }
 }

@@ -95,6 +95,31 @@ export default async function DashboardPage() {
         <Kpi label="逾期待辦" value={d.overdueCount} tone={d.overdueCount > 0 ? "red" : undefined} sub={d.overdueCount > 0 ? "請儘速處理" : "目前沒有逾期"} />
       </div>
 
+      <div className="card min-w-0 overflow-x-auto p-3 sm:p-4">
+        <h2 className="card-title mb-1">BP vs 滾動預估（未來 7 個月）</h2>
+        <p className="mb-2 text-xs text-slate-500">BP＝年度目標 ÷ 12；滾動預估＝該月預計結案商機的加權預估營收（數量 × 單價 × 階段機率），依目前區域篩選。</p>
+        <table className="w-full min-w-[560px] text-sm">
+          <thead className="bg-slate-50"><tr><th className="th">月份</th><th className="th text-right">BP（US$）</th><th className="th text-right">滾動預估（US$）</th><th className="th text-right">差異</th><th className="th text-right">達成</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {d.rolling.map((r) => {
+              const gap = r.bp != null ? r.forecast - r.bp : null;
+              return (
+                <tr key={r.month}>
+                  <td className="td tabular-nums">{r.month}{r.placeholder && <span className="ml-1 text-[11px] text-slate-400">（佔位 BP）</span>}</td>
+                  <td className="td text-right tabular-nums">{r.bp != null ? formatCurrency(r.bp) : "未設定"}</td>
+                  <td className="td text-right tabular-nums">{formatCurrency(r.forecast)}</td>
+                  <td className={clsx("td text-right tabular-nums", gap != null && gap < 0 ? "text-red-600" : "text-emerald-700")}>{gap != null ? formatCurrency(gap) : "—"}</td>
+                  <td className="td text-right tabular-nums">{r.bp ? formatPercent(r.forecast / r.bp) : "—"}</td>
+                </tr>
+              );
+            })}
+            <tr className="font-semibold"><td className="td">合計</td>
+              <td className="td text-right tabular-nums">{formatCurrency(d.rolling.reduce((a, r) => a + (r.bp ?? 0), 0))}</td>
+              <td className="td text-right tabular-nums">{formatCurrency(d.rolling.reduce((a, r) => a + r.forecast, 0))}</td><td className="td" /><td className="td" /></tr>
+          </tbody>
+        </table>
+      </div>
+
       <div className="card p-3 sm:p-4">
         <h2 className="card-title mb-2">近期（7 天內）與逾期待辦{seesAll(s) ? "" : "（僅自己）"}</h2>
         {d.todos.length === 0 ? <Empty>近期沒有待辦</Empty> : (

@@ -1,7 +1,8 @@
 import { requirePartner } from "@/lib/partner/tenant";
 import { listRegistrations } from "@/lib/partner/registrations";
+import { prisma } from "@/lib/prisma";
 import { RegistrationBatchForm, RegistrationForm } from "@/components/partner/forms";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatAsp, formatDate, formatNumber } from "@/lib/format";
 import { parsePartnerTabularAction, submitRegistration, submitRegistrationsBatchAction } from "../actions";
 import { registrationExpired } from "@/lib/dts-rules";
 
@@ -11,14 +12,15 @@ const LABEL: Record<string, [string, string]> = { PENDING: ["待審", "bg-amber-
 export default async function Registrations({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const p = await requirePartner(code);
-  const rows = await listRegistrations(p);
+  // 預計料號下拉：所有上架料號（只帶料號，不含任何價格）
+  const [rows, products] = await Promise.all([listRegistrations(p), prisma.product.findMany({ where: { isActive: true }, select: { id: true, model: true }, orderBy: { model: "asc" }, take: 2000 })]);
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold text-slate-800">客戶報備</h1>
       <section className="card space-y-3 p-4">
         <h2 className="card-title">新增報備</h2>
         <p className="text-xs text-slate-500">送出後狀態為「待審」，由原廠業務確認客戶歸屬與重複後核准。核准後的資料不可修改。</p>
-        <RegistrationForm action={submitRegistration.bind(null, code)} />
+        <RegistrationForm action={submitRegistration.bind(null, code)} products={products.map((x) => ({ id: x.id, model: x.model }))} />
         <RegistrationBatchForm
           templateHref={`/partner/${code}/registrations/template`}
           parseFileAction={parsePartnerTabularAction.bind(null, code)}
@@ -33,7 +35,7 @@ export default async function Registrations({ params }: { params: Promise<{ code
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="td font-medium">{r.nameEn}{r.nameZh && <div className="text-xs text-slate-500">{r.nameZh}</div>}</td>
-                <td className="td">{r.contactName}</td><td className="td">{r.application}</td>
+                <td className="td">{r.contactName}</td><td className="td">{r.application}{(r.productModel || r.projectName || r.targetPrice != null) && <div className="text-xs text-slate-500">{[r.projectName, r.productModel, r.targetPrice != null ? formatAsp(r.targetPrice) : null].filter(Boolean).join("・")}</div>}</td>
                 <td className="td text-right tabular-nums">{formatNumber(r.estQty)}</td>
                 <td className="td"><span className={`badge ${LABEL[r.status]?.[1] ?? ""}`}>{LABEL[r.status]?.[0] ?? r.status}</span>{registrationExpired(r) && <div className="mt-1"><span className="badge bg-red-100 text-red-700">已逾期，須重新確認</span></div>}</td>
                 <td className="td">{formatDate(r.createdAt)}</td>

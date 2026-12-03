@@ -14,7 +14,8 @@ export default async function PosPage({ params }: { params: Promise<{ code: stri
   const [customers, products, rows, dist] = await Promise.all([listOwnCustomers(p), listCatalog(), listPos(p, 100), prisma.distributor.findUniqueOrThrow({ where: { id: p.distributorId }, select: { code: true } })]);
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold text-slate-800">POS 回填</h1>
+      <h1 className="text-xl font-bold text-slate-800">POS 銷售明細回填</h1>
+      <p className="text-sm text-slate-500">POS（Point of Sale）是您<b>每一筆賣給終端客戶的銷售</b>（客戶、料號、數量、出貨日），不是庫存。庫存由系統以「期初＋原廠出貨－POS」推算，請到「庫存查詢」查看。</p>
       <section className="card space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title">檔案上傳（Excel / CSV）</h2>
           <a className="btn-secondary" href={`/partner/${code}/pos/template`}>下載 Excel 範本（.xlsx）</a></div>

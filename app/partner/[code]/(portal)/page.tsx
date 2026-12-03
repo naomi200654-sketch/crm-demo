@@ -1,3 +1,4 @@
+import { partnerDocsEnabled } from "@/lib/partner/features";
 import Link from "next/link";
 import { requirePartner } from "@/lib/partner/tenant";
 import { prisma } from "@/lib/prisma";
@@ -37,7 +38,7 @@ export default async function PartnerHome({ params }: { params: Promise<{ code: 
       <ol className="card grid gap-3 p-4 text-sm sm:grid-cols-3">
         <li><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">1</span>報備新客戶，等待原廠核准</li>
         <li><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">2</span>查價並送出訂單</li>
-        <li><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">3</span>每月回報 POS 銷貨與核對庫存</li>
+        <li><span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">3</span>每月回填 POS 銷售明細（賣給終端客戶的每一筆銷售）並核對庫存</li>
       </ol>
 
       <Link href={`${base}/orders/new`} className="card flex items-center justify-between gap-4 p-5 transition hover:shadow-sm" style={{ borderColor: accent }}>
@@ -52,9 +53,11 @@ export default async function PartnerHome({ params }: { params: Promise<{ code: 
         <Card href={`${base}/orders`} title="我的訂單" value={`${orderCount} 筆`} note="查看訂單狀態與明細" />
         <Card href={`${base}/registrations`} title="客戶報備" value={`${pending} 待審`} note={`已核准 ${approved} 家。新客戶請先報備，核准後才能指定在訂單上。`} />
         <Card href={`${base}/opening`} title="期初庫存" value={openingCount > 0 ? "已鎖定" : "尚未填寫"} note={openReq > 0 ? `${openReq} 筆修改申請待審。期初是本系統啟用時您手上的庫存，送出後即鎖定。` : "期初是本系統啟用時您手上的庫存，送出後即鎖定。"} />
-        <Card href={`${base}/pos`} title="POS 銷貨回報" value={`${posCount} 筆`} note="回報賣給終端客戶的數量與日期，可單筆輸入或上傳 Excel。" />
+        <Card href={`${base}/pos`} title="POS 銷售明細回填" value={`${posCount} 筆`} note="POS（Point of Sale）＝您每一筆賣給終端客戶的銷售（不是庫存）：客戶、料號、數量、日期，可單筆輸入或上傳 Excel。" />
         <Card href={`${base}/inventory`} title="庫存查詢" value="推算庫存" note="期初＋原廠出貨－已回報銷貨，截至前一個月底。" />
-        <Card href={`${base}/documents`} title="文件／報告專區" value={`${docCount} 份`} note="下載或上傳月報與相關文件。" />
+        {partnerDocsEnabled()
+          ? <Card href={`${base}/documents`} title="文件／報告專區" value={`${docCount} 份`} note="下載或上傳月報與相關文件。" />
+          : <div className="card cursor-not-allowed p-4 opacity-60" aria-disabled="true"><div className="text-sm font-medium text-slate-600">文件／報告專區</div><div className="mt-1 text-xs text-slate-500">第一階段暫未開放</div></div>}
       </div>
     </div>
   );

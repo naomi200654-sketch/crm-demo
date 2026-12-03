@@ -73,7 +73,19 @@ export async function loadDashboard(s: SessionUser, f: RegionFilter, year: numbe
   });
   const overdueCount = await prisma.visit.count({ where: { AND: [scope.visit(s, f), { done: false, due: { lt: today } }] } });
 
+  // BP vs 滾動預估（未來 7 個月，含本月；BP 以年度目標 ÷ 12 平均分攤）
+  const ym0 = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
+  const rollMonths: string[] = [];
+  { let [yy, mm] = ym0.split("-").map(Number); for (let i = 0; i < 7; i++) { rollMonths.push(`${yy}-${String(mm).padStart(2, "0")}`); mm++; if (mm > 12) { mm = 1; yy++; } } }
+  const bpYears = [...new Set(rollMonths.map((m) => Number(m.slice(0, 4))))];
+  const bpTargets = await prisma.annualTarget.findMany({ where: { year: { in: bpYears } }, select: { year: true, amount: true, isPlaceholder: true } });
+  const rolling = rollMonths.map((m) => {
+    const bt = bpTargets.find((x) => x.year === Number(m.slice(0, 4)));
+    return { month: m, bp: bt ? Math.round((bt.amount / 12) * 100) / 100 : null, forecast: sumForecast(rows.filter((r) => r.closeMonth === m)), placeholder: bt?.isPlaceholder ?? false };
+  });
+
   return {
+    rolling,
     year, target, orderActual, forecastYear, forecastTotal: sumForecast(rows), oppCount: rows.length,
     funnel, regions, ranking, distCounts, overdueCount,
     todos: todos.map((t) => ({ id: t.id, customerId: t.customerId, customer: t.customer.name, owner: t.owner.name, text: t.followUp || t.summary, due: t.due!, overdue: t.due! < today })),

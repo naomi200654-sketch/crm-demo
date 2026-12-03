@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import clsx from "clsx";
 import { prisma } from "@/lib/prisma";
+import { orderScope } from "@/lib/internal/orders";
 import { getRegionFilter, requireSession } from "@/lib/session";
 import { isHead, scope } from "@/lib/scope";
 import { PageHeader, Tag, Empty } from "@/components/server-ui";
@@ -38,6 +39,11 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
     prisma.quoteOrder.count({ where }),
     isHead(s) ? prisma.quoteOrder.count({ where: { AND: [scope.quoteOrder(s, region), { status: "PENDING_APPROVAL" }] } }) : Promise.resolve(0),
   ]);
+  // 12/03 會議：代理商入口的訂單（含已核准）不在本列表，於此提示並連到「代理商訂單審核／查詢」
+  const [distOrders, distLatest] = await Promise.all([
+    prisma.distributorOrder.count({ where: { AND: [orderScope(s), { status: { in: ["CONFIRMED", "SHIPPED"] } }] } }),
+    prisma.distributorOrder.findFirst({ where: { AND: [orderScope(s), { status: { in: ["CONFIRMED", "SHIPPED"] } }] }, orderBy: { orderDate: "desc" }, select: { number: true, poNumber: true, orderDate: true } }),
+  ]);
   const statusLabels = type === "ORDER" ? ORDER_STATUS_LABEL : type === "QUOTE" ? QUOTE_STATUS_LABEL : { ...ORDER_STATUS_LABEL, ...QUOTE_STATUS_LABEL, SHIPPED: "已出貨" };
   return (
     <div>
@@ -46,6 +52,11 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         subtitle={s.role === "REP" ? "僅顯示您負責的報價與訂單" : undefined}
         actions={<><Link href="/quotes/new" className="btn-primary">＋ 新增報價</Link><Link href="/quotes/new?type=order" className="btn-secondary">＋ 新增訂單</Link></>}
       />
+      {distOrders > 0 && (
+        <Link href="/distributor-orders?status=CONFIRMED" data-testid="dist-orders-hint" className="mb-3 block rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900 hover:bg-sky-100">
+          代理商入口下的訂單另列在「代理商訂單審核／查詢」：已確認／已出貨 {distOrders} 張{distLatest ? `，最新 ${distLatest.number}${distLatest.poNumber ? `（PO ${distLatest.poNumber}）` : ""}・${formatDate(distLatest.orderDate)}` : ""} →
+        </Link>
+      )}
       {sp1(sp, "created") && <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">已一次建立 {sp1(sp, "created")} 筆。</p>}
       {pendingApproval > 0 && (
         <Link href="/quotes?status=PENDING_APPROVAL" className="mb-3 block rounded-lg bg-purple-50 px-3 py-2 text-sm text-purple-800 hover:bg-purple-100">有 {pendingApproval} 筆特價報價待處長核准 →</Link>

@@ -18,7 +18,7 @@ export default async function NotificationsPage() {
   const rows = await listNotifications(s.userId);
   return (
     <div className="space-y-4">
-      <PageHeader title="通知" subtitle="代理商送出報備、訂單，或代理商主管核准訂單時，會在這裡通知負責業務（未指派業務時通知管理者）。目前只有站內通知，不寄 Email。" />
+      <PageHeader title="通知" subtitle="代理商送出註冊、訂單，或代理商主管核准訂單時，會在這裡通知負責業務（未指派業務時通知管理者）。目前只有站內通知，不寄 Email。" />
       <NotificationList rows={rows} markAll={markAll} />
     </div>
   );

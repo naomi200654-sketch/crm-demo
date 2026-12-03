@@ -18,9 +18,9 @@ export default async function RegistrationsPage() {
   const cur = new Map(openings.map((o) => [`${o.distributorId}:${o.productId}`, o.qty]));
   return (
     <div className="space-y-4">
-      <PageHeader title="代理商報備審核" subtitle="確認客戶歸屬與查重後核准，建立正式客戶（狀態：註冊）；一個客戶只能屬一家代理商" />
+      <PageHeader title="代理商註冊審核" subtitle="確認客戶歸屬與查重後核准，建立正式客戶（狀態：註冊）；一個客戶只能屬一家代理商" />
       <section className="space-y-3">
-        {regs.length === 0 && <div className="card"><Empty>沒有報備</Empty></div>}
+        {regs.length === 0 && <div className="card"><Empty>沒有註冊</Empty></div>}
         {regs.map((r) => (
           <div key={r.id} className="card space-y-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -31,13 +31,13 @@ export default async function RegistrationsPage() {
               </div>
               <div className="text-xs text-slate-500">{formatDateTime(r.createdAt)}</div>
             </div>
-            <div className="text-sm text-slate-600">代理商：<b>{r.distributor.name}</b>（{r.distributor.code}，負責業務 {r.distributor.owner?.name ?? "未指定"}）・窗口 {r.contactName}{r.contactInfo ? `（${r.contactInfo}）` : ""}・應用 {r.application}・預估量 {formatNumber(r.estQty)}{r.projectName ? `・專案 ${r.projectName}` : ""}{r.productModel ? `・預計料號 ${r.productModel}` : ""}{r.targetPrice != null ? `・預估單價 ${formatAsp(r.targetPrice)}` : ""}</div>
+            <div className="text-sm text-slate-600">代理商：<b>{r.distributor.name}</b>（{r.distributor.code}，負責業務 {r.distributor.owner?.name ?? "未指定"}）・窗口 {r.contactName}{r.contactInfo ? `（${r.contactInfo}）` : ""}・終端應用 {r.application}{r.productCategory ? `・產品類別 ${r.productCategory}` : ""}・預估量 {formatNumber(r.estQty)}{r.projectName ? `・專案 ${r.projectName}` : ""}{r.productModel ? `・預計料號 ${r.productModel}` : ""}{r.targetPrice != null ? `・預估單價 ${formatAsp(r.targetPrice)}` : ""}</div>
             {r.info && (r.info.customers.length > 0 || r.info.registrations.length > 0) && (
               <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
                 <div className="font-medium">查重結果（僅內部可見）</div>
                 <ul className="mt-1 list-disc pl-4">
                   {r.info.customers.map((c) => <li key={c.id}>既有客戶：{c.name}（{c.distributorName ?? "直銷"}）{c.exact ? "・名稱相同" : "・名稱相近"}</li>)}
-                  {r.info.registrations.map((c) => <li key={c.id}>其他報備：{c.nameEn}（{c.distributorName}・{ST[c.status]?.[0] ?? c.status}）{c.exact ? "・名稱相同" : "・名稱相近"}</li>)}
+                  {r.info.registrations.map((c) => <li key={c.id}>其他註冊：{c.nameEn}（{c.distributorName}・{ST[c.status]?.[0] ?? c.status}）{c.exact ? "・名稱相同" : "・名稱相近"}</li>)}
                 </ul>
               </div>
             )}

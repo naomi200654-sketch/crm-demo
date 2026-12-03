@@ -1,4 +1,5 @@
 import { requirePartner } from "@/lib/partner/tenant";
+import { partnerDocsEnabled, PHASE1_DISABLED_MSG } from "@/lib/partner/features";
 import { listPartnerDocuments } from "@/lib/documents/service";
 import { DOC_TYPES, DOC_TYPE_LABEL, type DocType } from "@/lib/documents/types";
 import { DocUploadForm } from "@/components/partner/forms";
@@ -12,6 +13,7 @@ const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${
 export default async function DocumentsPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const p = await requirePartner(code);
+  if (!partnerDocsEnabled()) return <div className="space-y-4"><h1 className="text-xl font-bold text-slate-800">文件／報告專區</h1><p className="card p-6 text-sm text-slate-600">{PHASE1_DISABLED_MSG}</p></div>;
   const docs = await listPartnerDocuments(p);
   await logAudit(p.userId, "VIEW", "DistributorDocument", p.distributorId, { count: docs.length }, p.distributorId);
   const groups = new Map<string, Map<string, typeof docs>>();

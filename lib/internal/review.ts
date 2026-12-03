@@ -4,6 +4,8 @@ import { logAudit } from "@/lib/audit";
 import { normalizeName } from "@/lib/customer-match";
 import { checkRegistrationDup, type DupInfo } from "@/lib/partner/registrations";
 import { PermissionError, type SessionUser } from "@/lib/scope";
+import { notifyUsers, partnerBase } from "@/lib/notify";
+import { formatAsp } from "@/lib/format";
 
 /** 審核範圍：ADMIN/MANAGER 全部；REP 只有自己負責（Distributor.ownerId）的代理商 */
 export function reviewScope(s: SessionUser): Prisma.CustomerRegistrationWhereInput {
@@ -21,7 +23,7 @@ export async function listRegistrationsForReview(s: SessionUser) {
   const rows = await prisma.customerRegistration.findMany({
     where: reviewScope(s), orderBy: [{ status: "asc" }, { createdAt: "desc" }], take: 200,
     select: {
-      id: true, nameEn: true, nameZh: true, contactName: true, contactInfo: true, application: true, estQty: true, status: true,
+      id: true, nameEn: true, nameZh: true, contactName: true, contactInfo: true, application: true, estQty: true, productModel: true, targetPrice: true, projectName: true, status: true,
       dupFlag: true, dupInfo: true, rejectReason: true, createdAt: true, reviewedAt: true, lastConfirmedAt: true,
       distributor: { select: { id: true, name: true, code: true, owner: { select: { name: true } } } },
       reviewedBy: { select: { name: true } },
@@ -40,7 +42,7 @@ export async function listRegistrationsForReview(s: SessionUser) {
 export async function approveRegistration(s: SessionUser, id: string, confirmedNoDup: boolean) {
   const reg = await prisma.customerRegistration.findFirst({
     where: { AND: [{ id }, reviewScope(s)] },
-    select: { id: true, status: true, nameEn: true, nameZh: true, contactName: true, contactInfo: true, application: true, estQty: true, distributorId: true, distributor: { select: { region: true, ownerId: true, name: true } } },
+    select: { id: true, status: true, nameEn: true, nameZh: true, contactName: true, contactInfo: true, application: true, estQty: true, productModel: true, targetPrice: true, projectName: true, submittedById: true, distributorId: true, distributor: { select: { region: true, ownerId: true, name: true } } },
   });
   if (!reg) throw new PermissionError("找不到此報備或您沒有權限");
   if (reg.status !== "PENDING") throw new Error("此報備已處理過");
@@ -62,7 +64,7 @@ export async function approveRegistration(s: SessionUser, id: string, confirmedN
       data: {
         name: reg.nameEn, nameZh: reg.nameZh, region: reg.distributor.region, distributorId: reg.distributorId,
         contact: [reg.contactName, reg.contactInfo].filter(Boolean).join("，"), tier: "C", status: "REGISTERED",
-        ownerId: reg.distributor.ownerId ?? s.userId, note: `代理商報備：應用 ${reg.application}；預估量 ${reg.estQty}`,
+        ownerId: reg.distributor.ownerId ?? s.userId, note: [`代理商報備：應用 ${reg.application}；預估量 ${reg.estQty}`, reg.projectName && `專案 ${reg.projectName}`, reg.productModel && `預計料號 ${reg.productModel}`, reg.targetPrice != null && `預估單價 ${formatAsp(reg.targetPrice)}`].filter(Boolean).join("；"),
       },
       select: { id: true },
     });
@@ -70,6 +72,8 @@ export async function approveRegistration(s: SessionUser, id: string, confirmedN
     return customer;
   });
   await logAudit(s.userId, "APPROVE", "CustomerRegistration", reg.id, { customerId: created.id, distributorId: reg.distributorId });
+  const base = await partnerBase(reg.distributorId);
+  await notifyUsers([reg.submittedById], { kind: "REG_APPROVED", title: `客戶報備已核准：${reg.nameEn}`, body: "此客戶現在可以在下單與 POS 回填中選擇。", link: base ? `${base}/registrations` : null });
   return created.id;
 }
 
@@ -77,11 +81,13 @@ export async function rejectRegistration(s: SessionUser, id: string, reason: str
   const r = reason.trim();
   if (r.length < 2) throw new Error("請填寫駁回理由");
   if (r.length > 300) throw new Error("駁回理由最多 300 字");
-  const reg = await prisma.customerRegistration.findFirst({ where: { AND: [{ id }, reviewScope(s)] }, select: { id: true, status: true, distributorId: true } });
+  const reg = await prisma.customerRegistration.findFirst({ where: { AND: [{ id }, reviewScope(s)] }, select: { id: true, status: true, distributorId: true, submittedById: true, nameEn: true } });
   if (!reg) throw new PermissionError("找不到此報備或您沒有權限");
   if (reg.status !== "PENDING") throw new Error("此報備已處理過");
   await prisma.customerRegistration.update({ where: { id }, data: { status: "REJECTED", rejectReason: r, reviewedById: s.userId, reviewedAt: new Date() } });
   await logAudit(s.userId, "REJECT", "CustomerRegistration", id, { reason: r, distributorId: reg.distributorId });
+  const base = await partnerBase(reg.distributorId);
+  await notifyUsers([reg.submittedById], { kind: "REG_REJECTED", title: `客戶報備被駁回：${reg.nameEn}`, body: `理由：${r}`, link: base ? `${base}/registrations` : null });
 }
 
 export function listOpeningRequestsForReview(s: SessionUser) {
